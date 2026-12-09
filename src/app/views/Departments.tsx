@@ -99,10 +99,10 @@ export function MechanicalView({ snap }: { snap: Snapshot }) {
   return (
     <section className="panel">
       <h2><span>Rolling stock condition</span><Tag p="SIMULATED" long /></h2>
-      <div className="hint" style={{ marginBottom: 8 }}>Indicators are derived from the motion model, not from sensors. Bogie, wheelset and bearing models arrive in a later release.</div>
+      <div className="hint" style={{ marginBottom: 8 }}>Indicators are derived from the motion model, not from sensors. Open the Train 3D tab to inspect bogies, pantographs and doors, and to inject bearing or pantograph faults.</div>
       <div className="scroll">
         <table>
-          <thead><tr><th>Train</th><th>Pantograph</th><th>Doors</th><th>Tractive effort</th><th>Brake effort (electric / total)</th><th>Traction motor temp.</th><th>Distance today</th></tr></thead>
+          <thead><tr><th>Train</th><th>Pantograph</th><th>Doors</th><th>Tractive effort</th><th>Brake effort (electric / total)</th><th>Traction motor temp.</th><th>Hottest axle box</th><th>Distance today</th></tr></thead>
           <tbody>
             {snap.trains.map((t) => (
               <tr key={t.id}>
@@ -112,6 +112,7 @@ export function MechanicalView({ snap }: { snap: Snapshot }) {
                 <td><Value v={t.tractionForceKN} unit="kN" p="SIMULATED" digits={0} /></td>
                 <td><Value v={t.electricBrakeKN} unit="/" p="SIMULATED" digits={0} /> <Value v={t.brakeForceKN} unit="kN" p="SIMULATED" digits={0} /></td>
                 <td><Value v={t.motorTempC} unit="°C" p="SIMULATED" digits={0} /></td>
+                <td><Value v={Math.max(...t.cars.flatMap((c) => c.bearingC))} unit="°C" p="SIMULATED" digits={0} /> car {t.cars.reduce((a, c) => (Math.max(...c.bearingC) > Math.max(...a.bearingC) ? c : a)).index}</td>
                 <td><Value v={t.distanceM / 1000} unit="km" p="SIMULATED" /></td>
               </tr>
             ))}

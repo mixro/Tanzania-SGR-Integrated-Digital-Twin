@@ -23,6 +23,8 @@ const modeText = (t: TrainView) => (t.mode === 'waiting' ? 'Waiting to depart' :
 export function TrainPanel({ snap }: { snap: Snapshot }) {
   const selected = useApp((s) => s.selectedTrain);
   const select = useApp((s) => s.select);
+  const setTab = useApp((s) => s.setTab);
+  const tab = useApp((s) => s.tab);
   const t = snap.trains.find((x) => x.id === selected);
   return (
     <section className="panel" aria-label="Selected train">
@@ -56,6 +58,7 @@ export function TrainPanel({ snap }: { snap: Snapshot }) {
             <div>Doors <strong>{t.doorsOpen ? 'Open' : 'Closed'}</strong></div>
             <div>Brakes <strong>{t.brakeForceKN > 1 ? (t.electricBrakeKN >= t.brakeForceKN - 1 ? 'Electric' : 'Blended') : 'Released'}</strong></div>
           </div>
+          {tab !== 'train' && <button style={{ marginTop: 10, width: '100%' }} onClick={() => setTab('train')}>Open 3D train twin</button>}
         </>
       )}
     </section>

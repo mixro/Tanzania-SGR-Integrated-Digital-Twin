@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { SCENARIOS, type ScenarioId } from '../engine/sim';
 import { fmtTime, useApp, type Tab } from './store';
 import { Tag } from './ui/Value';
@@ -6,8 +7,12 @@ import { OneLine } from './views/OneLine';
 import { AlarmsPanel, EnergyPanel, EventsPanel, Kpis, TrainPanel } from './views/Panels';
 import { ElectricalView, EnergyView, MechanicalView, OperationsView, SignallingView, SourcesView } from './views/Departments';
 
+// Three.js is only loaded when the 3D train view is opened
+const TrainTwin = lazy(() => import('./views/train3d/TrainTwin'));
+
 const TABS: { id: Tab; name: string }[] = [
   { id: 'overview', name: 'Overview' },
+  { id: 'train', name: 'Train 3D' },
   { id: 'operations', name: 'Operations' },
   { id: 'electrical', name: 'Electrical' },
   { id: 'mechanical', name: 'Mechanical' },
@@ -62,6 +67,7 @@ export function App() {
               </div>
             </>
           )}
+          {tab === 'train' && <Suspense fallback={<div className="panel">Loading 3D model…</div>}><TrainTwin snap={snap} /></Suspense>}
           {tab === 'operations' && (
             <>
               <div className="row">

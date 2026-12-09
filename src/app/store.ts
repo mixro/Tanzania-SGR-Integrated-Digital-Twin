@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Command, Snapshot } from '../engine/sim';
 import type { ToWorker } from './worker';
 
-export type Tab = 'overview' | 'operations' | 'electrical' | 'mechanical' | 'signalling' | 'energy' | 'sources';
+export type Tab = 'overview' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'signalling' | 'energy' | 'sources';
 
 interface AppState {
   snap: Snapshot | null;

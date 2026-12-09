@@ -47,8 +47,12 @@ In Netlify: **Add new site → Import an existing project → GitHub →** this 
 | 3. Electrical network | Done | TANESCO grid → 5 TPS → 2x25 kV AT feeders → neutral sections → pantograph; voltage drop, transformer loading, regeneration, losses, energy and CO₂ |
 | 4. Faults and alarms | Done | Scenarios (TPS outage with extended feeding, feeder trip, low grid voltage), manual breaker and TPS control, shared alarm list with acknowledgement, event log |
 | 5. Control centre UI | Done | Overview, Operations, Electrical, Mechanical, Signalling (block occupancy), Energy (with 24 h calibration run), Sources and parameters |
+| Train digital twin (3D) | Done | **Train 3D** tab: procedural 8-car EMU (React Three Fiber), exterior and engineering-inspection modes, clickable cars, bogies, pantographs, doors, HVAC and underframe equipment, live wheel rotation, doors at platforms, pantograph raise and lower, per-car occupancy, axle-box bearing temperatures, and injectable bearing-defect and pantograph faults that raise mechanical alarms |
 
-Later releases (from the plan): 3D train model, interlocking / ETCS / GSM-R, civil and track assets, maintenance,
+The 3D model is generic and deliberately neutral: the consist layout (4 motor + 4 trailer cars, pantographs on cars 3 and 6,
+seat split by car) is `ASSUMED` until TRC or manufacturer documentation is available. Only the 8 cars and 589 seats are `PUBLISHED`.
+
+Later releases (from the plan): interlocking / ETCS / GSM-R, civil and track assets, maintenance,
 backend (FastAPI, PostGIS, TimescaleDB), and read-only integration of authorised live data.
 
 ## Architecture
@@ -58,7 +62,8 @@ src/
   data/        reference data with provenance: corridor, timetable, params, sources
   engine/      pure TypeScript, no DOM: linear referencing, train dynamics, 2x25 kV solver, alarms, simulation
   app/         React UI; the engine runs in a Web Worker (worker.ts) and posts snapshots to one Zustand store
-tests/         Vitest acceptance tests for phases 1-4
+               app/views/train3d: lazy-loaded Three.js train twin
+tests/         Vitest acceptance tests (engine, train twin)
 tools/         fetch-osm-alignment.mjs
 ```
 
