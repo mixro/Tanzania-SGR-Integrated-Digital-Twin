@@ -7,6 +7,7 @@ import { SERVICES } from '../src/data/timetable';
 import { EMU8, SUPPLY } from '../src/data/params';
 import { STATIONS } from '../src/data/corridor';
 import { SOURCES } from '../src/data/sources';
+import { SIGNALLING } from '../src/data/signalling';
 
 const corridor = new Corridor();
 
@@ -34,7 +35,7 @@ describe('Phase 1: corridor and linear reference', () => {
   });
   test('every PUBLISHED parameter points at a known source', () => {
     const ids = new Set(SOURCES.map((s) => s.id));
-    for (const group of [EMU8, SUPPLY]) for (const v of Object.values(group)) {
+    for (const group of [EMU8, SUPPLY, SIGNALLING]) for (const v of Object.values(group)) {
       if (v.provenance === 'PUBLISHED' || v.provenance === 'DESIGN') expect(ids.has(v.sourceId!)).toBe(true);
     }
   });

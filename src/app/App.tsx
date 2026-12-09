@@ -5,7 +5,8 @@ import { Tag } from './ui/Value';
 import { MapView } from './views/MapView';
 import { OneLine } from './views/OneLine';
 import { AlarmsPanel, EnergyPanel, EventsPanel, Kpis, TrainPanel } from './views/Panels';
-import { ElectricalView, EnergyView, MechanicalView, OperationsView, SignallingView, SourcesView } from './views/Departments';
+import { ElectricalView, EnergyView, MechanicalView, OperationsView, SourcesView } from './views/Departments';
+import { SignallingView } from './views/Ctc';
 
 // Three.js is only loaded when the 3D train view is opened
 const TrainTwin = lazy(() => import('./views/train3d/TrainTwin'));
@@ -16,7 +17,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'operations', name: 'Operations' },
   { id: 'electrical', name: 'Electrical' },
   { id: 'mechanical', name: 'Mechanical' },
-  { id: 'signalling', name: 'Signalling' },
+  { id: 'signalling', name: 'Signalling & CTC' },
   { id: 'energy', name: 'Energy' },
   { id: 'sources', name: 'Sources and parameters' },
 ];

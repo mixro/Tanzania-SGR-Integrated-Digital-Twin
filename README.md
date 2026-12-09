@@ -46,13 +46,28 @@ In Netlify: **Add new site → Import an existing project → GitHub →** this 
 | 2. Train dynamics | Done | Hyundai Rotem 8-car EMU (589 seats), tractive-effort curve, Davis resistance, gradient, line-speed restrictions, braking curves, platform stops, 10 timetabled services |
 | 3. Electrical network | Done | TANESCO grid → 5 TPS → 2x25 kV AT feeders → neutral sections → pantograph; voltage drop, transformer loading, regeneration, losses, energy and CO₂ |
 | 4. Faults and alarms | Done | Scenarios (TPS outage with extended feeding, feeder trip, low grid voltage), manual breaker and TPS control, shared alarm list with acknowledgement, event log |
-| 5. Control centre UI | Done | Overview, Operations, Electrical, Mechanical, Signalling (block occupancy), Energy (with 24 h calibration run), Sources and parameters |
+| 5. Control centre UI | Done | Overview, Operations, Electrical, Mechanical, Signalling & CTC, Energy (with 24 h calibration run), Sources and parameters |
 | Train digital twin (3D) | Done | **Train 3D** tab: procedural 8-car EMU (React Three Fiber), exterior and engineering-inspection modes, clickable cars, bogies, pantographs, doors, HVAC and underframe equipment, live wheel rotation, doors at platforms, pantograph raise and lower, per-car occupancy, axle-box bearing temperatures, and injectable bearing-defect and pantograph faults that raise mechanical alarms |
 
 The 3D model is generic and deliberately neutral: the consist layout (4 motor + 4 trailer cars, pantographs on cars 3 and 6,
 seat split by car) is `ASSUMED` until TRC or manufacturer documentation is available. Only the 8 cars and 589 seats are `PUBLISHED`.
 
-Later releases (from the plan): interlocking / ETCS / GSM-R, civil and track assets, maintenance,
+### Signalling and telecoms (phase 4 of the extended plan)
+
+| Part | What the model does |
+| --- | --- |
+| Track layout | Single track with a crossing loop at every intermediate station; one line section between adjacent stations, split into ~4 km axle-counter blocks |
+| Interlocking | Direction lock per line section. Automatic route setting up to 15 km ahead; a train enters a section only if no opposing train holds it, so opposing trains cross in station loops |
+| ETCS Level 2 | RBC-1 (Dar es Salaam – Morogoro) and RBC-2 (Morogoro – Dodoma) grant movement authorities block by block; trains brake to the end of authority, the onboard supervises a permitted-speed curve and logs brake interventions. Modes: Full Supervision, On Sight, Staff Responsible, Standby |
+| GSM-R | Base stations every 6 km, 4.2 km range. Out of coverage a train keeps its last authority, brakes to a stop after 30 s, then continues in Staff Responsible at 40 km/h once authorised |
+| Fibre backbone | Station-to-station ring: one cut removes redundancy (MEDIUM alarm), two cuts isolate the stations between them from the CTC at Dar es Salaam (HIGH) |
+| Faults | Scenarios *Axle-counter failure*, *GSM-R radio gap*, *Double fibre cut*; click any block, radio site or fibre link on the CTC diagram to fail or restore it; reset a failed block so the next train sweeps it on sight; hold and release trains at stations |
+
+ETCS Level 2 and computer-based interlocking are `PUBLISHED` for the line; GSM-R is `DESIGN`. Every layout figure
+(block lengths, radio sites, RBC boundary, fibre route, timers) is `ASSUMED` and listed under Sources and parameters.
+This is a training and planning model, not TRC's signalling design, and it never connects to a real interlocking or RBC.
+
+Later releases (from the plan): civil and track assets, maintenance,
 backend (FastAPI, PostGIS, TimescaleDB), and read-only integration of authorised live data.
 
 ## Architecture
@@ -63,11 +78,11 @@ src/
   engine/      pure TypeScript, no DOM: linear referencing, train dynamics, 2x25 kV solver, alarms, simulation
   app/         React UI; the engine runs in a Web Worker (worker.ts) and posts snapshots to one Zustand store
                app/views/train3d: lazy-loaded Three.js train twin
-tests/         Vitest acceptance tests (engine, train twin)
+tests/         Vitest acceptance tests (engine, train twin, signalling)
 tools/         fetch-osm-alignment.mjs
 ```
 
-Each 0.5 s simulation step runs: train dynamics → network solve (voltages and loading) → alarms.
+Each 0.5 s simulation step runs: signalling (occupancy, routes, radio, movement authorities) → train dynamics → network solve (voltages and loading) → alarms.
 Pantograph voltage feeds back into available tractive effort on the next step. The same seed gives the same results.
 
 ## Known limitations (read before using the numbers)
@@ -79,6 +94,9 @@ Pantograph voltage feeds back into available tractive effort on the next step. T
 - **The timetable is illustrative** (`ASSUMED`). Replace `src/data/timetable.ts` with TRC's published timetable.
 - **Calibration gap.** The model simulates 10 EMU services a day. TRC's published 36.77 GWh covers all electric services,
   so the Energy tab's 24 h calibration shows what share of the published figure the modelled services explain.
+- **Signalling is simplified.** Loops and points are not modelled individually: a train standing within 300 m of a station is
+  treated as in the loop and clears the line. With the illustrative timetable (both directions leave at the same times),
+  opposing trains cross mid-route and one of them waits about 20 minutes; a real timetable would place crossings deliberately.
 - The network solver uses an equivalent impedance per km for the AT system. A full nodal model is a later step.
 
 ## Sources

@@ -9,6 +9,26 @@ const G = 9.81;
 
 export type TrainMode = 'waiting' | 'dwell' | 'running' | 'finished';
 
+/** ETCS onboard modes used here: Full Supervision, On Sight, Staff Responsible, Standby (held). */
+export type EtcsMode = 'FS' | 'OS' | 'SR' | 'SB';
+
+/** Onboard ETCS state, written by the signalling model each step (SIMULATED). */
+export interface EtcsState {
+  radio: string | null; // connected GSM-R base station
+  radioLostS: number;
+  rbc: string;
+  eoa: number | null; // end of authority, chainage; null = no signalling (isolated runs)
+  osLimitMs: number | null; // on-sight / staff-responsible speed ceiling
+  osFromCh: number | null;
+  osToCh: number | null;
+  mode: EtcsMode;
+  distToEoa: number;
+  permittedMs: number;
+  heldS: number;
+  intervention: boolean;
+  srWaitS: number; // time stopped without radio, before staff-responsible movement is authorised
+}
+
 export interface TrainState {
   id: string;
   serviceId: string;
@@ -47,6 +67,9 @@ export interface TrainState {
   cars: CarState[];
   pantographs: PantographState[];
   pantoChangeoverUntil: number;
+  // signalling
+  etcs: EtcsState;
+  held: boolean; // waiting at an end of authority
 }
 
 const kN = 1000;
@@ -96,6 +119,8 @@ export function createTrain(service: ServiceDef, corridor: Corridor, departureS:
     cars: initCars(passengers, rng),
     pantographs: initPantographs(),
     pantoChangeoverUntil: 0,
+    etcs: { radio: null, radioLostS: 0, rbc: 'RBC-1', eoa: null, osLimitMs: null, osFromCh: null, osToCh: null, mode: 'FS', distToEoa: 0, permittedMs: 0, heldS: 0, intervention: false, srWaitS: 0 },
+    held: false,
   };
 }
 
@@ -153,7 +178,9 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
     t.doorsOpen = true;
     t.powerMW = t.energised && !t.inNeutralSection && t.pantographUp ? aux : 0;
     coolMotor(t, dt);
-    if (now >= t.dwellUntil) {
+    // Departure needs a movement authority when signalling is active
+    const noAuthority = t.etcs.eoa !== null && (t.etcs.eoa - t.chainage) * t.direction < 50;
+    if (now >= t.dwellUntil && !noAuthority) {
       if (t.mode === 'dwell') t.stopIndex += 1;
       else t.stopIndex = 1;
       t.mode = 'running';
@@ -185,6 +212,21 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
     if (t.speed > vL) aReq = Math.max(aReq, (t.speed * t.speed - vL * vL) / (2 * Math.max(1, d - 200)));
   }
   vTarget = Math.min(vTarget, brakingCurve(0, distToStop - 0.5, bPlan));
+  // ETCS: end of authority (5 m short) and on-sight areas
+  const e = t.etcs;
+  // Aim 5 m short of an EoA on open line; exactly at it when it is the next platform stop
+  const eoaMargin = e.eoa !== null && Math.abs(e.eoa - stop.chainage) < 1 ? 0 : 5;
+  const distToEoa = e.eoa === null ? Infinity : (e.eoa - t.chainage) * dir - eoaMargin;
+  if (e.eoa !== null) vTarget = Math.min(vTarget, brakingCurve(0, distToEoa, bPlan));
+  if (e.osLimitMs !== null) {
+    const inOs = e.osFromCh === null || e.osToCh === null || (t.chainage >= Math.min(e.osFromCh, e.osToCh) - 1 && t.chainage <= Math.max(e.osFromCh, e.osToCh) + 1);
+    const dOs = e.osFromCh === null ? 0 : (e.osFromCh - t.chainage) * dir;
+    if (inOs || dOs <= 0) vTarget = Math.min(vTarget, e.osLimitMs);
+    else {
+      vTarget = Math.min(vTarget, brakingCurve(e.osLimitMs, dOs - 100, bPlan));
+      if (t.speed > e.osLimitMs) aReq = Math.max(aReq, (t.speed * t.speed - e.osLimitMs ** 2) / (2 * Math.max(1, dOs - 100)));
+    }
+  }
   t.targetSpeed = vTarget;
 
   const m = t.massKg;
@@ -198,7 +240,8 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
   // Feed-forward on the stopping curve so the train does not lag it and overshoot
   const stopDist = Math.max(0.05, distToStop - 0.25);
   const aStop = (t.speed * t.speed) / (2 * stopDist);
-  if (aStop >= bPlan * 0.95) aDes = -Math.min(aStop, EMU8.serviceBrakeMs2.value * 1.2);
+  const aEoa = (t.speed * t.speed) / (2 * Math.max(0.05, distToEoa - 0.25));
+  if (aStop >= bPlan * 0.95 || aEoa >= bPlan * 0.95) aDes = -Math.min(Math.max(aStop, aEoa), EMU8.serviceBrakeMs2.value * 1.2);
   else if (aReq >= bPlan * 0.95) aDes = Math.min(aDes, -Math.min(aReq, EMU8.serviceBrakeMs2.value * 1.2));
   if (t.speed > t.lineSpeed) aDes = Math.min(aDes, -0.3);
   const fReq = mEff * aDes + fRes + fGrade;
@@ -225,6 +268,14 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
   // Platform stop: snap when within reach at very low speed
   if (distToStop - ds <= 1 && v < 0.8) {
     ds = Math.max(0, distToStop);
+    v = 0;
+  }
+  // End of authority: stop at it, and never run past the EoA itself (EBI backstop)
+  if (distToEoa - ds <= 0.5 && v < 0.8) {
+    ds = Math.min(ds, Math.max(0, distToEoa));
+    v = 0;
+  } else if (ds > distToEoa + 5) {
+    ds = Math.max(0, distToEoa + 5);
     v = 0;
   }
   t.chainage += dir * ds;

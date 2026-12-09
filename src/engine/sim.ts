@@ -5,17 +5,23 @@ import { AlarmManager, type Alarm, type SimEvent } from './alarms';
 import { Corridor } from './corridor';
 import { createNetwork, solveNetwork, tpsImpedance, type NetworkState } from './network';
 import { makeRng } from './rng';
+import { createSignalling, signallingAlarms, updateSignalling, type SignallingState } from './signalling';
 import { createTrain, stepTrain, type TrainState } from './train';
 import type { LngLat } from './types';
 
-export type ScenarioId = 'normal' | 'tps-outage' | 'feeder-trip' | 'low-grid';
+export type ScenarioId = 'normal' | 'tps-outage' | 'feeder-trip' | 'low-grid' | 'axle-counter' | 'gsmr-outage' | 'fibre-cut';
 
 export const SCENARIOS: { id: ScenarioId; name: string; description: string }[] = [
   { id: 'normal', name: 'Normal operation', description: 'All TPS available, nominal grid voltage.' },
   { id: 'tps-outage', name: 'TPS-3 outage, extended feeding', description: 'TPS-3 is out; TPS-2 and TPS-4 feed its section across bypassed neutral sections.' },
   { id: 'feeder-trip', name: 'TPS-2 feeder B trip', description: 'Feeder breaker TPS-2B trips; its section is de-energised and trains there coast.' },
   { id: 'low-grid', name: 'Low grid voltage', description: 'Grid supply at 90%: lower catenary voltage everywhere.' },
+  { id: 'axle-counter', name: 'Axle-counter failure', description: 'An axle-counter section between Ruvu and Ngerengere shows occupied. No movement authority into it until it is reset and swept.' },
+  { id: 'gsmr-outage', name: 'GSM-R radio gap', description: 'Two adjacent GSM-R base stations near Kidete are down. Trains lose the RBC connection, stop, and proceed in Staff Responsible.' },
+  { id: 'fibre-cut', name: 'Double fibre cut', description: 'The fibre ring is cut either side of Kilosa and Kidete: those stations lose their indications at the CTC.' },
 ];
+
+export const SIGNALLING_SCENARIOS: ScenarioId[] = ['axle-counter', 'gsmr-outage', 'fibre-cut'];
 
 export type Command =
   | { type: 'scenario'; id: ScenarioId }
@@ -24,16 +30,11 @@ export type Command =
   | { type: 'tps'; tpsId: string; available: boolean }
   | { type: 'fault'; trainId: string; kind: 'hot-axle'; car: number; bogie: 0 | 1 }
   | { type: 'fault'; trainId: string; kind: 'pantograph'; car: number }
-  | { type: 'clear-faults'; trainId: string };
-
-export interface Block {
-  id: string;
-  from: string;
-  to: string;
-  fromCh: number;
-  toCh: number;
-  occupiedBy: string[];
-}
+  | { type: 'clear-faults'; trainId: string }
+  | { type: 'block'; blockId: string; action: 'fail' | 'reset' }
+  | { type: 'bts'; btsId: string; up: boolean }
+  | { type: 'fibre'; linkId: string; ok: boolean }
+  | { type: 'hold'; trainId: string; held: boolean };
 
 export interface TrainView extends TrainState {
   lngLat: LngLat;
@@ -51,7 +52,7 @@ export interface Snapshot {
   network: NetworkState;
   alarms: Alarm[];
   events: SimEvent[];
-  blocks: Block[];
+  signalling: SignallingState;
   totals: {
     tractionImportKWh: number;
     exportKWh: number;
@@ -68,6 +69,7 @@ export interface Snapshot {
 export class Simulation {
   readonly corridor = new Corridor();
   network: NetworkState;
+  signalling: SignallingState;
   trains: TrainState[] = [];
   alarms = new AlarmManager();
   t: number;
@@ -82,6 +84,7 @@ export class Simulation {
     this.rng = makeRng(seed);
     this.t = startS;
     this.network = createNetwork(this.corridor);
+    this.signalling = createSignalling(this.corridor);
     this.alarms.log(this.t, 'system', `Simulation started, seed ${seed}. All values are SIMULATED.`);
   }
 
@@ -122,6 +125,7 @@ export class Simulation {
 
   step(dt = SIM.stepS) {
     this.spawnTrains();
+    updateSignalling(this.signalling, this.corridor, this.trains, this.t, dt, this.alarms);
     for (const t of this.trains) {
       const before = t.mode;
       const beforeStop = t.stopIndex;
@@ -177,6 +181,7 @@ export class Simulation {
       for (const p of t.pantographs) if (p.faulty) a.assert(now, { id: `${t.id}:panto${p.car}`, asset: `${t.id} car ${p.car} pantograph`, department: 'mechanical', priority: 'MEDIUM', text: `${t.id} pantograph fault on car ${p.car}${t.pantographUp ? ', changed over' : ', changeover in progress'}` });
       if (t.motorTempC > 110) a.assert(now, { id: `${t.id}:motor-temp`, asset: t.id, department: 'mechanical', priority: 'MEDIUM', text: `${t.id} traction motor temperature ${t.motorTempC.toFixed(0)} °C` });
     }
+    signallingAlarms(this.signalling, this.trains, now, a);
     a.end(now);
   }
 
@@ -207,6 +212,36 @@ export class Simulation {
       for (const p of t.pantographs) p.faulty = false;
       this.alarms.log(this.t, 'mechanical', `Faults cleared on ${t.id}`);
     }
+    const sig = this.signalling;
+    if (c.type === 'block') {
+      const b = sig.blocks.find((x) => x.id === c.blockId);
+      if (!b) return;
+      if (c.action === 'fail') {
+        b.failed = true;
+        b.sweep = false;
+        this.alarms.log(this.t, 'signalling', `Axle-counter disturbance in block ${b.id}`);
+      } else if (b.failed) {
+        b.failed = false;
+        b.sweep = true;
+        b.sweepEntered = null;
+        this.alarms.log(this.t, 'signalling', `Block ${b.id} reset by the dispatcher; next train sweeps it on sight`);
+      }
+    }
+    if (c.type === 'bts') {
+      const b = sig.bts.find((x) => x.id === c.btsId);
+      if (b) b.up = c.up;
+      this.alarms.log(this.t, 'signalling', `${c.btsId} ${c.up ? 'restored' : 'out of service'}`);
+    }
+    if (c.type === 'fibre') {
+      const f = sig.fibre.find((x) => x.id === c.linkId);
+      if (f) f.ok = c.ok;
+      this.alarms.log(this.t, 'signalling', `Fibre ${c.linkId} ${c.ok ? 'repaired' : 'cut'}`);
+    }
+    if (c.type === 'hold') {
+      sig.holds = sig.holds.filter((id) => id !== c.trainId);
+      if (c.held) sig.holds.push(c.trainId);
+      this.alarms.log(this.t, 'operations', `${c.trainId} ${c.held ? 'held' : 'released'} by the dispatcher`);
+    }
     if (c.type === 'tps') {
       const tps = this.network.tps.find((x) => x.id === c.tpsId);
       if (tps) tps.available = c.available;
@@ -227,6 +262,30 @@ export class Simulation {
     if (id === 'tps-outage') n.tps[2].available = false;
     if (id === 'feeder-trip') n.tps[1].feeders.B.closed = false;
     if (id === 'low-grid') n.gridFactor = 0.9;
+    const sig = this.signalling;
+    for (const b of sig.blocks) {
+      b.failed = false;
+      b.sweep = false;
+      b.sweepEntered = null;
+    }
+    for (const b of sig.bts) b.up = true;
+    for (const f of sig.fibre) f.ok = true;
+    const st = (sid: string) => this.corridor.stationById(sid).chainage;
+    if (id === 'axle-counter') {
+      const mid = (st('RUV') + st('NGE')) / 2;
+      const b = sig.blocks.find((x) => x.fromCh <= mid && x.toCh > mid);
+      if (b) b.failed = true;
+    }
+    if (id === 'gsmr-outage') {
+      const near = sig.bts.map((b, i) => ({ i, d: Math.abs(b.chainage - (st('KID') + 6000)) })).sort((a, b) => a.d - b.d)[0].i;
+      sig.bts[near].up = false;
+      sig.bts[near + 1].up = false;
+    }
+    if (id === 'fibre-cut') {
+      const k = this.corridor.stations.findIndex((x) => x.id === 'KIL');
+      sig.fibre[k - 1].ok = false;
+      sig.fibre[k + 1].ok = false;
+    }
     this.alarms.log(this.t, 'system', `Scenario loaded: ${SCENARIOS.find((s) => s.id === id)?.name}`);
   }
 
@@ -250,14 +309,6 @@ export class Simulation {
       };
     });
 
-    const blocks: Block[] = c.stations.slice(0, -1).map((s, i) => {
-      const nx = c.stations[i + 1];
-      return {
-        id: `B${i + 1}`, from: s.name, to: nx.name, fromCh: s.chainage, toCh: nx.chainage,
-        occupiedBy: this.trains.filter((t) => t.mode !== 'finished' && t.chainage > s.chainage && t.chainage < nx.chainage).map((t) => t.id),
-      };
-    });
-
     const imp = n(this.network.tps.reduce((s, t) => s + t.importKWh, 0));
     const exp = n(this.network.tps.reduce((s, t) => s + t.exportKWh, 0));
     const active = this.trains.filter((t) => t.mode !== 'finished' && t.energised && !t.inNeutralSection);
@@ -276,7 +327,7 @@ export class Simulation {
       network: structuredClone(this.network),
       alarms: [...this.alarms.alarms.values()].map((a) => ({ ...a })),
       events: this.alarms.events.slice(-80),
-      blocks,
+      signalling: structuredClone(this.signalling),
       totals: {
         tractionImportKWh: imp,
         exportKWh: exp,
