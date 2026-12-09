@@ -1,0 +1,265 @@
+import { PUBLISHED_ENERGY, SIM, SUPPLY } from '../data/params';
+import { SERVICES, hhmmToS, type ServiceDef } from '../data/timetable';
+import { AlarmManager, type Alarm, type SimEvent } from './alarms';
+import { Corridor } from './corridor';
+import { createNetwork, solveNetwork, tpsImpedance, type NetworkState } from './network';
+import { makeRng } from './rng';
+import { createTrain, stepTrain, type TrainState } from './train';
+import type { LngLat } from './types';
+
+export type ScenarioId = 'normal' | 'tps-outage' | 'feeder-trip' | 'low-grid';
+
+export const SCENARIOS: { id: ScenarioId; name: string; description: string }[] = [
+  { id: 'normal', name: 'Normal operation', description: 'All TPS available, nominal grid voltage.' },
+  { id: 'tps-outage', name: 'TPS-3 outage, extended feeding', description: 'TPS-3 is out; TPS-2 and TPS-4 feed its section across bypassed neutral sections.' },
+  { id: 'feeder-trip', name: 'TPS-2 feeder B trip', description: 'Feeder breaker TPS-2B trips; its section is de-energised and trains there coast.' },
+  { id: 'low-grid', name: 'Low grid voltage', description: 'Grid supply at 90%: lower catenary voltage everywhere.' },
+];
+
+export type Command =
+  | { type: 'scenario'; id: ScenarioId }
+  | { type: 'ack'; alarmId: string }
+  | { type: 'breaker'; feederId: string; closed: boolean }
+  | { type: 'tps'; tpsId: string; available: boolean };
+
+export interface Block {
+  id: string;
+  from: string;
+  to: string;
+  fromCh: number;
+  toCh: number;
+  occupiedBy: string[];
+}
+
+export interface TrainView extends TrainState {
+  lngLat: LngLat;
+  bearing: number; // direction of travel
+  nextStation?: string;
+  etaS?: number;
+  progress: number; // 0..1
+}
+
+export interface Snapshot {
+  t: number; // sim seconds since midnight (day 0)
+  scenario: ScenarioId;
+  corridorLengthM: number;
+  trains: TrainView[];
+  network: NetworkState;
+  alarms: Alarm[];
+  events: SimEvent[];
+  blocks: Block[];
+  totals: {
+    tractionImportKWh: number;
+    exportKWh: number;
+    trainEnergyKWh: number;
+    trainRegenKWh: number;
+    lossesKWh: number;
+    co2Kg: number;
+    netLoadMW: number;
+    minPantographKV: number | null;
+  };
+  voltageProfile: { chainage: number; kv: number }[];
+}
+
+export class Simulation {
+  readonly corridor = new Corridor();
+  network: NetworkState;
+  trains: TrainState[] = [];
+  alarms = new AlarmManager();
+  t: number;
+  scenario: ScenarioId = 'normal';
+  private rng: () => number;
+  private started = new Set<string>();
+  private plans = new Map<string, number[]>();
+  private retiredEnergyKWh = 0;
+  private retiredRegenKWh = 0;
+
+  constructor(seed = SIM.seed, startS = SIM.startTimeS) {
+    this.rng = makeRng(seed);
+    this.t = startS;
+    this.network = createNetwork(this.corridor);
+    this.alarms.log(this.t, 'system', `Simulation started, seed ${seed}. All values are SIMULATED.`);
+  }
+
+  /** Planned arrival offsets (s) from departure for a pattern: an isolated reference run, plus 4% recovery time. */
+  plannedOffsets(service: ServiceDef): number[] {
+    const key = `${service.pattern}:${service.direction}`;
+    const cached = this.plans.get(key);
+    if (cached) return cached;
+    const t = createTrain(service, this.corridor, 0, 0.75);
+    const offsets = [0];
+    let now = 0;
+    let lastMode = t.mode;
+    while (t.mode !== 'finished' && now < 8 * 3600) {
+      stepTrain(t, this.corridor, now, SIM.stepS);
+      now += SIM.stepS;
+      const mode: string = t.mode;
+      if (lastMode === 'running' && (mode === 'dwell' || mode === 'finished')) offsets.push(Math.round(now * 1.04));
+      lastMode = t.mode;
+    }
+    this.plans.set(key, offsets);
+    return offsets;
+  }
+
+  private spawnTrains() {
+    const day = Math.floor(this.t / 86400);
+    for (const s of SERVICES) {
+      const dep = day * 86400 + hhmmToS(s.departure);
+      const key = `${s.id}:${day}`;
+      if (this.started.has(key) || this.t < dep - 600 || this.t > dep + 60) continue;
+      if (this.trains.some((t) => t.id === s.trainSet)) continue;
+      this.started.add(key);
+      const train = createTrain(s, this.corridor, dep, 0.55 + 0.4 * this.rng());
+      train.scheduled = this.plannedOffsets(s).map((o) => dep + o);
+      this.trains.push(train);
+      this.alarms.log(this.t, 'operations', `${train.id} (${s.id}) ready at ${this.corridor.stationById(train.stops[0]).name}, ${train.passengers} passengers`);
+    }
+  }
+
+  step(dt = SIM.stepS) {
+    this.spawnTrains();
+    for (const t of this.trains) {
+      const before = t.mode;
+      const beforeStop = t.stopIndex;
+      stepTrain(t, this.corridor, this.t, dt);
+      if (before !== 'running' && t.mode === 'running') {
+        const st = this.corridor.stationById(t.stops[beforeStop]);
+        this.alarms.log(this.t, 'operations', `${t.id} departed ${st.name}`);
+      }
+      if (before === 'running' && (t.mode === 'dwell' || t.mode === 'finished')) {
+        const st = this.corridor.stationById(t.stops[t.stopIndex]);
+        const late = t.delayS > 60 ? `, ${Math.round(t.delayS / 60)} min late` : '';
+        this.alarms.log(this.t, 'operations', `${t.id} arrived ${st.name}${late}`);
+      }
+    }
+    solveNetwork(this.network, this.trains, dt);
+    this.evaluateAlarms();
+    this.trains = this.trains.filter((t) => {
+      const retire = t.mode === 'finished' && this.t - (t.scheduled[t.scheduled.length - 1] ?? this.t) > 900;
+      if (retire) {
+        this.retiredEnergyKWh += t.energyKWh;
+        this.retiredRegenKWh += t.regenKWh;
+      }
+      return !retire;
+    });
+    this.t += dt;
+  }
+
+  run(seconds: number) {
+    const n = Math.round(seconds / SIM.stepS);
+    for (let i = 0; i < n; i++) this.step();
+  }
+
+  private evaluateAlarms() {
+    const a = this.alarms;
+    const now = this.t;
+    a.begin();
+    for (const tps of this.network.tps) {
+      if (!tps.available) a.assert(now, { id: `${tps.id}:out`, asset: tps.id, department: 'electrical', priority: 'HIGH', text: `${tps.id} out of service${this.network.extendedFeeding ? ', extended feeding from neighbours' : ''}` });
+      if (tps.loading >= SUPPLY.loadingHigh.value) a.assert(now, { id: `${tps.id}:load-high`, asset: tps.id, department: 'electrical', priority: 'HIGH', text: `${tps.id} transformer overload ${(tps.loading * 100).toFixed(0)}%` });
+      else if (tps.loading >= SUPPLY.loadingWarn.value) a.assert(now, { id: `${tps.id}:load-warn`, asset: tps.id, department: 'electrical', priority: 'MEDIUM', text: `${tps.id} transformer loading ${(tps.loading * 100).toFixed(0)}%` });
+      for (const f of [tps.feeders.A, tps.feeders.B]) if (!f.closed) a.assert(now, { id: `${f.id}:open`, asset: f.id, department: 'electrical', priority: 'HIGH', text: `Feeder breaker ${f.id} open, section de-energised` });
+    }
+    if (this.network.gridFactor < 0.95) a.assert(now, { id: 'GRID:undervoltage', asset: 'TANESCO 220 kV', department: 'electrical', priority: 'MEDIUM', text: `Grid supply voltage ${(this.network.gridFactor * 100).toFixed(0)}% of nominal` });
+    for (const t of this.trains) {
+      if (t.mode === 'finished') continue;
+      if (!t.energised) a.assert(now, { id: `${t.id}:no-supply`, asset: t.id, department: 'operations', priority: 'HIGH', text: `${t.id} has no traction supply` });
+      else if (!t.inNeutralSection && t.pantographKV < SUPPLY.undervoltageAlarmKV.value && t.powerMW > 0.5) a.assert(now, { id: `${t.id}:uv`, asset: t.id, department: 'electrical', priority: 'MEDIUM', text: `${t.id} pantograph voltage ${t.pantographKV.toFixed(1)} kV` });
+      if (t.motorTempC > 110) a.assert(now, { id: `${t.id}:motor-temp`, asset: t.id, department: 'mechanical', priority: 'MEDIUM', text: `${t.id} traction motor temperature ${t.motorTempC.toFixed(0)} °C` });
+    }
+    a.end(now);
+  }
+
+  command(c: Command) {
+    if (c.type === 'scenario') this.applyScenario(c.id);
+    if (c.type === 'ack') this.alarms.acknowledge(c.alarmId, this.t);
+    if (c.type === 'breaker') {
+      for (const tps of this.network.tps) for (const f of [tps.feeders.A, tps.feeders.B]) if (f.id === c.feederId) f.closed = c.closed;
+      this.alarms.log(this.t, 'electrical', `Breaker ${c.feederId} ${c.closed ? 'closed' : 'opened'} by user`);
+    }
+    if (c.type === 'tps') {
+      const tps = this.network.tps.find((x) => x.id === c.tpsId);
+      if (tps) tps.available = c.available;
+      this.alarms.log(this.t, 'electrical', `${c.tpsId} set ${c.available ? 'available' : 'out of service'} by user`);
+    }
+  }
+
+  applyScenario(id: ScenarioId) {
+    this.scenario = id;
+    const n = this.network;
+    n.gridFactor = 1;
+    n.extendedFeeding = true;
+    for (const t of n.tps) {
+      t.available = true;
+      t.feeders.A.closed = true;
+      t.feeders.B.closed = true;
+    }
+    if (id === 'tps-outage') n.tps[2].available = false;
+    if (id === 'feeder-trip') n.tps[1].feeders.B.closed = false;
+    if (id === 'low-grid') n.gridFactor = 0.9;
+    this.alarms.log(this.t, 'system', `Scenario loaded: ${SCENARIOS.find((s) => s.id === id)?.name}`);
+  }
+
+  snapshot(): Snapshot {
+    const c = this.corridor;
+    const trains: TrainView[] = this.trains.map((t) => {
+      const p = c.ref.pointAt(t.chainage);
+      const next = t.stops[t.mode === 'running' ? t.stopIndex : Math.min(t.stopIndex + (t.mode === 'dwell' ? 1 : t.mode === 'waiting' ? 1 : 0), t.stops.length - 1)];
+      const nextIdx = t.stops.indexOf(next);
+      const first = c.stationById(t.stops[0]).chainage;
+      const last = c.stationById(t.stops[t.stops.length - 1]).chainage;
+      return {
+        ...t,
+        scheduled: [...t.scheduled],
+        stops: [...t.stops],
+        lngLat: p.lngLat,
+        bearing: t.direction === 1 ? p.bearing : (p.bearing + 180) % 360,
+        nextStation: t.mode === 'finished' ? undefined : c.stationById(next).name,
+        etaS: t.mode === 'finished' ? undefined : (t.scheduled[nextIdx] ?? undefined) !== undefined ? t.scheduled[nextIdx] + Math.max(0, t.delayS) : undefined,
+        progress: Math.min(1, Math.max(0, Math.abs(t.chainage - first) / Math.abs(last - first))),
+      };
+    });
+
+    const blocks: Block[] = c.stations.slice(0, -1).map((s, i) => {
+      const nx = c.stations[i + 1];
+      return {
+        id: `B${i + 1}`, from: s.name, to: nx.name, fromCh: s.chainage, toCh: nx.chainage,
+        occupiedBy: this.trains.filter((t) => t.mode !== 'finished' && t.chainage > s.chainage && t.chainage < nx.chainage).map((t) => t.id),
+      };
+    });
+
+    const imp = n(this.network.tps.reduce((s, t) => s + t.importKWh, 0));
+    const exp = n(this.network.tps.reduce((s, t) => s + t.exportKWh, 0));
+    const active = this.trains.filter((t) => t.mode !== 'finished' && t.energised && !t.inNeutralSection);
+    const voltageProfile: Snapshot['voltageProfile'] = [];
+    const net = this.network;
+    // Profile: sample at TPS, neutral sections, and trains (positions where voltage is solved)
+    for (const tps of net.tps) voltageProfile.push({ chainage: tps.chainage, kv: tps.available ? (SUPPLY.noLoadKV.value * 1000 * net.gridFactor - tpsImpedance() * tps.currentA) / 1000 : 0 });
+    for (const t of active) voltageProfile.push({ chainage: t.chainage, kv: t.pantographKV });
+    voltageProfile.sort((a, b) => a.chainage - b.chainage);
+
+    return {
+      t: this.t,
+      scenario: this.scenario,
+      corridorLengthM: c.length,
+      trains,
+      network: structuredClone(this.network),
+      alarms: [...this.alarms.alarms.values()].map((a) => ({ ...a })),
+      events: this.alarms.events.slice(-80),
+      blocks,
+      totals: {
+        tractionImportKWh: imp,
+        exportKWh: exp,
+        trainEnergyKWh: this.retiredEnergyKWh + this.trains.reduce((s, t) => s + t.energyKWh, 0),
+        trainRegenKWh: this.retiredRegenKWh + this.trains.reduce((s, t) => s + t.regenKWh, 0),
+        lossesKWh: this.network.lossesKWh,
+        co2Kg: (imp - exp) * PUBLISHED_ENERGY.gridFactorKgPerKWh.value,
+        netLoadMW: this.network.tps.reduce((s, t) => s + t.powerMW, 0),
+        minPantographKV: active.length ? Math.min(...active.map((t) => t.pantographKV)) : null,
+      },
+      voltageProfile,
+    };
+  }
+}
+
+const n = (x: number) => (Number.isFinite(x) ? x : 0);
