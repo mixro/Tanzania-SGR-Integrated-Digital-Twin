@@ -1,6 +1,9 @@
 import { EMU8, SUPPLY, SIM } from '../data/params';
 import { EXPRESS_STOPS, type ServiceDef } from '../data/timetable';
 import type { Corridor, Station } from './corridor';
+import { initCars, initPantographs, stepBearings, type CarState, type PantographState } from './mechanical';
+import { makeRng } from './rng';
+import { MECH } from '../data/consist';
 
 const G = 9.81;
 
@@ -40,6 +43,10 @@ export interface TrainState {
   doorsOpen: boolean;
   pantographUp: boolean;
   delayS: number;
+  // train twin (per car / per bogie), SIMULATED
+  cars: CarState[];
+  pantographs: PantographState[];
+  pantoChangeoverUntil: number;
 }
 
 const kN = 1000;
@@ -50,7 +57,7 @@ export function stopsFor(service: ServiceDef, corridor: Corridor): string[] {
   return service.pattern === 'express' ? ordered.filter((id) => EXPRESS_STOPS.includes(id)) : ordered;
 }
 
-export function createTrain(service: ServiceDef, corridor: Corridor, departureS: number, loadFactor: number): TrainState {
+export function createTrain(service: ServiceDef, corridor: Corridor, departureS: number, loadFactor: number, rng: () => number = makeRng(departureS + service.direction)): TrainState {
   const stops = stopsFor(service, corridor);
   const first = corridor.stationById(stops[0]);
   const passengers = Math.round(EMU8.seats.value * loadFactor);
@@ -86,6 +93,9 @@ export function createTrain(service: ServiceDef, corridor: Corridor, departureS:
     doorsOpen: true,
     pantographUp: true,
     delayS: 0,
+    cars: initCars(passengers, rng),
+    pantographs: initPantographs(),
+    pantoChangeoverUntil: 0,
   };
 }
 
@@ -125,12 +135,13 @@ const brakingCurve = (vEnd: number, dist: number, b: number) => Math.sqrt(Math.m
  */
 export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: number): void {
   const aux = EMU8.auxiliaryMW.value;
+  stepPantographs(t, now);
+  stepBearings(t.cars, t.speed, dt);
   if (t.mode === 'finished') {
     t.powerMW = 0;
     t.currentA = 0;
     t.speed = 0;
     t.doorsOpen = true;
-    t.pantographUp = false;
     return;
   }
   if (t.mode === 'waiting' || t.mode === 'dwell') {
@@ -140,7 +151,7 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
     t.brakeForceKN = 0;
     t.electricBrakeKN = 0;
     t.doorsOpen = true;
-    t.powerMW = t.energised && !t.inNeutralSection ? aux : 0;
+    t.powerMW = t.energised && !t.inNeutralSection && t.pantographUp ? aux : 0;
     coolMotor(t, dt);
     if (now >= t.dwellUntil) {
       if (t.mode === 'dwell') t.stopIndex += 1;
@@ -195,7 +206,7 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
   let fTrac = 0;
   let fBrake = 0;
   let fEd = 0;
-  const powered = t.energised && !t.inNeutralSection;
+  const powered = t.energised && !t.inNeutralSection && t.pantographUp;
   if (fReq > 0) {
     fTrac = Math.min(fReq, availableTraction(t.speed, t.pantographKV, powered));
   } else {
@@ -250,6 +261,24 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
       t.dwellUntil = Math.max(now + dwell, (sched ?? now) + dwell);
     }
   }
+}
+
+/** Pantograph management: a faulty raised pantograph drops; after a changeover delay the other one rises. */
+function stepPantographs(t: TrainState, now: number) {
+  if (t.mode === 'finished') {
+    for (const p of t.pantographs) p.raised = false;
+  } else {
+    const faultyUp = t.pantographs.find((p) => p.raised && p.faulty);
+    if (faultyUp) {
+      faultyUp.raised = false;
+      t.pantoChangeoverUntil = now + MECH.pantoChangeoverS.value;
+    }
+    if (!t.pantographs.some((p) => p.raised) && now >= t.pantoChangeoverUntil) {
+      const ok = t.pantographs.find((p) => !p.faulty);
+      if (ok) ok.raised = true;
+    }
+  }
+  t.pantographUp = t.pantographs.some((p) => p.raised);
 }
 
 function coolMotor(t: TrainState, dt: number) {

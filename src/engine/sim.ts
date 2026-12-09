@@ -1,4 +1,5 @@
 import { PUBLISHED_ENERGY, SIM, SUPPLY } from '../data/params';
+import { MECH } from '../data/consist';
 import { SERVICES, hhmmToS, type ServiceDef } from '../data/timetable';
 import { AlarmManager, type Alarm, type SimEvent } from './alarms';
 import { Corridor } from './corridor';
@@ -20,7 +21,10 @@ export type Command =
   | { type: 'scenario'; id: ScenarioId }
   | { type: 'ack'; alarmId: string }
   | { type: 'breaker'; feederId: string; closed: boolean }
-  | { type: 'tps'; tpsId: string; available: boolean };
+  | { type: 'tps'; tpsId: string; available: boolean }
+  | { type: 'fault'; trainId: string; kind: 'hot-axle'; car: number; bogie: 0 | 1 }
+  | { type: 'fault'; trainId: string; kind: 'pantograph'; car: number }
+  | { type: 'clear-faults'; trainId: string };
 
 export interface Block {
   id: string;
@@ -109,7 +113,7 @@ export class Simulation {
       if (this.started.has(key) || this.t < dep - 600 || this.t > dep + 60) continue;
       if (this.trains.some((t) => t.id === s.trainSet)) continue;
       this.started.add(key);
-      const train = createTrain(s, this.corridor, dep, 0.55 + 0.4 * this.rng());
+      const train = createTrain(s, this.corridor, dep, 0.55 + 0.4 * this.rng(), this.rng);
       train.scheduled = this.plannedOffsets(s).map((o) => dep + o);
       this.trains.push(train);
       this.alarms.log(this.t, 'operations', `${train.id} (${s.id}) ready at ${this.corridor.stationById(train.stops[0]).name}, ${train.passengers} passengers`);
@@ -165,6 +169,12 @@ export class Simulation {
       if (t.mode === 'finished') continue;
       if (!t.energised) a.assert(now, { id: `${t.id}:no-supply`, asset: t.id, department: 'operations', priority: 'HIGH', text: `${t.id} has no traction supply` });
       else if (!t.inNeutralSection && t.pantographKV < SUPPLY.undervoltageAlarmKV.value && t.powerMW > 0.5) a.assert(now, { id: `${t.id}:uv`, asset: t.id, department: 'electrical', priority: 'MEDIUM', text: `${t.id} pantograph voltage ${t.pantographKV.toFixed(1)} kV` });
+      for (const car of t.cars) for (const b of [0, 1] as const) {
+        const temp = car.bearingC[b];
+        if (temp >= MECH.bearingAlarmC.value) a.assert(now, { id: `${t.id}:c${car.index}b${b}:hot`, asset: `${t.id} car ${car.index} bogie ${b + 1}`, department: 'mechanical', priority: 'HIGH', text: `${t.id} hot axle box, car ${car.index} bogie ${b + 1}: ${temp.toFixed(0)} °C` });
+        else if (temp >= MECH.bearingWarnC.value) a.assert(now, { id: `${t.id}:c${car.index}b${b}:warm`, asset: `${t.id} car ${car.index} bogie ${b + 1}`, department: 'mechanical', priority: 'MEDIUM', text: `${t.id} axle-box temperature rising, car ${car.index} bogie ${b + 1}: ${temp.toFixed(0)} °C` });
+      }
+      for (const p of t.pantographs) if (p.faulty) a.assert(now, { id: `${t.id}:panto${p.car}`, asset: `${t.id} car ${p.car} pantograph`, department: 'mechanical', priority: 'MEDIUM', text: `${t.id} pantograph fault on car ${p.car}${t.pantographUp ? ', changed over' : ', changeover in progress'}` });
       if (t.motorTempC > 110) a.assert(now, { id: `${t.id}:motor-temp`, asset: t.id, department: 'mechanical', priority: 'MEDIUM', text: `${t.id} traction motor temperature ${t.motorTempC.toFixed(0)} °C` });
     }
     a.end(now);
@@ -176,6 +186,26 @@ export class Simulation {
     if (c.type === 'breaker') {
       for (const tps of this.network.tps) for (const f of [tps.feeders.A, tps.feeders.B]) if (f.id === c.feederId) f.closed = c.closed;
       this.alarms.log(this.t, 'electrical', `Breaker ${c.feederId} ${c.closed ? 'closed' : 'opened'} by user`);
+    }
+    if (c.type === 'fault') {
+      const t = this.trains.find((x) => x.id === c.trainId);
+      if (!t) return;
+      if (c.kind === 'hot-axle') {
+        const car = t.cars.find((x) => x.index === c.car);
+        if (car) car.hotAxle[c.bogie] = true;
+        this.alarms.log(this.t, 'mechanical', `Fault injected: ${t.id} car ${c.car} bogie ${c.bogie + 1} axle-box bearing defect`);
+      } else {
+        const p = t.pantographs.find((x) => x.car === c.car);
+        if (p) p.faulty = true;
+        this.alarms.log(this.t, 'mechanical', `Fault injected: ${t.id} pantograph on car ${c.car}`);
+      }
+    }
+    if (c.type === 'clear-faults') {
+      const t = this.trains.find((x) => x.id === c.trainId);
+      if (!t) return;
+      for (const car of t.cars) car.hotAxle = [false, false];
+      for (const p of t.pantographs) p.faulty = false;
+      this.alarms.log(this.t, 'mechanical', `Faults cleared on ${t.id}`);
     }
     if (c.type === 'tps') {
       const tps = this.network.tps.find((x) => x.id === c.tpsId);
