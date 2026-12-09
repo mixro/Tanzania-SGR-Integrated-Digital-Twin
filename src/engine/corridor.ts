@@ -1,4 +1,5 @@
 import { CORRIDOR_WAYPOINTS, LINE_SPEED_KMH, SPEED_RESTRICTIONS, STATIONS, type StationDef } from '../data/corridor';
+import { OSM_ALIGNMENT } from '../data/alignment.generated';
 import { LinearRef, smooth } from './linearRef';
 
 export interface Station extends StationDef {
@@ -12,7 +13,8 @@ export class Corridor {
   private restrictions: { from: number; to: number; ms: number }[];
 
   constructor() {
-    this.ref = new LinearRef(smooth(CORRIDOR_WAYPOINTS, 8));
+    // Prefer OSM geometry when it has been fetched; otherwise the approximate waypoints, spline-smoothed.
+    this.ref = new LinearRef(OSM_ALIGNMENT ? OSM_ALIGNMENT.coords : smooth(CORRIDOR_WAYPOINTS, 8));
     this.stations = STATIONS.map((s) => ({ ...s, chainage: this.ref.project(s.lngLat) }));
     this.stations[0].chainage = 0;
     this.stations[this.stations.length - 1].chainage = this.ref.length;

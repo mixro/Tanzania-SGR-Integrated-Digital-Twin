@@ -1,3 +1,4 @@
+import { OSM_ALIGNMENT } from './alignment.generated';
 import type { LngLat, Provenance, SectionStatus } from '../engine/types';
 
 /**
@@ -10,8 +11,9 @@ import type { LngLat, Provenance, SectionStatus } from '../engine/types';
  * validate against authoritative TRC data before any engineering use.
  */
 export const ALIGNMENT_PROVENANCE: Provenance = 'DERIVED';
-export const ALIGNMENT_NOTE =
-  'Approximate centreline traced from public maps; not surveyed. Replace with OSM / TRC geometry.';
+export const ALIGNMENT_NOTE = OSM_ALIGNMENT
+  ? `OpenStreetMap geometry fetched ${OSM_ALIGNMENT.fetchedAt}; not surveyed, validate against TRC data.`
+  : 'Approximate centreline traced from public maps; not surveyed. Run npm run fetch-alignment to use OpenStreetMap geometry.';
 
 /** Station names: PUBLISHED (TRC). Coordinates: DERIVED, approximate. */
 export interface StationDef {

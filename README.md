@@ -1,0 +1,83 @@
+# SGR Digital Twin: Integrated Railway Operations & Engineering Simulator
+
+A browser-based digital twin **simulator** of Tanzania's Standard Gauge Railway (SGR), Dar es Salaam – Dodoma corridor.
+Train movement and the 2x25 kV traction power supply are computed together, step by step, by one simulation engine.
+Every department view (operations, electrical, mechanical, signalling, energy) reads the same shared state.
+
+> **This is a simulator, not TRC live data.** Moving values are generated from stated engineering assumptions.
+> It is not an official Tanzania Railways Corporation (TRC) system and has no connection to, and cannot send
+> commands to, any operational railway or power system.
+
+## Provenance: every number carries a tag
+
+| Tag | Meaning | Example |
+| --- | --- | --- |
+| `PUBLISHED` | From an official or reputable publication, linked in `src/data/sources.ts` | 36.77 GWh traction energy, Jul 2024 – Jun 2025 (TRC GHG report) |
+| `DESIGN` | Design-stage provision, not confirmed as built | 7 TPS, 28 AT substations, 220 kV supply (TRC ESIA) |
+| `DERIVED` | Computed by this project from public data | Alignment chainage, block lengths |
+| `ASSUMED` | Engineering assumption filling a gap | TPS positions, EMU mass, Davis coefficients |
+| `SIMULATED` | Output of the engine | Speed, pantograph voltage, TPS loading |
+| `LIVE` | Authorised real-time feed | None connected in release 1 |
+
+The UI renders numbers only through `<Value p="...">`, so a value cannot appear without its tag.
+All assumptions live in one file: [`src/data/params.ts`](src/data/params.ts).
+
+## Run it
+
+Requires Node 20.19+ (22 recommended).
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # engine tests (Vitest)
+npm run build      # production build in dist/
+```
+
+## Deploy to Netlify
+
+The repository includes [`netlify.toml`](netlify.toml) (build `npm run build`, publish `dist`, Node 22, SPA redirect).
+In Netlify: **Add new site → Import an existing project → GitHub →** this repository. No other settings are needed.
+
+## What release 1 does
+
+| Phase | Status | What it covers |
+| --- | --- | --- |
+| 1. Corridor and map | Done | MapLibre map, 12 stations, simulated corridor, operational / under construction / planned sections, linear referencing by chainage, trains rotated along the track |
+| 2. Train dynamics | Done | Hyundai Rotem 8-car EMU (589 seats), tractive-effort curve, Davis resistance, gradient, line-speed restrictions, braking curves, platform stops, 10 timetabled services |
+| 3. Electrical network | Done | TANESCO grid → 5 TPS → 2x25 kV AT feeders → neutral sections → pantograph; voltage drop, transformer loading, regeneration, losses, energy and CO₂ |
+| 4. Faults and alarms | Done | Scenarios (TPS outage with extended feeding, feeder trip, low grid voltage), manual breaker and TPS control, shared alarm list with acknowledgement, event log |
+| 5. Control centre UI | Done | Overview, Operations, Electrical, Mechanical, Signalling (block occupancy), Energy (with 24 h calibration run), Sources and parameters |
+
+Later releases (from the plan): 3D train model, interlocking / ETCS / GSM-R, civil and track assets, maintenance,
+backend (FastAPI, PostGIS, TimescaleDB), and read-only integration of authorised live data.
+
+## Architecture
+
+```
+src/
+  data/        reference data with provenance: corridor, timetable, params, sources
+  engine/      pure TypeScript, no DOM: linear referencing, train dynamics, 2x25 kV solver, alarms, simulation
+  app/         React UI; the engine runs in a Web Worker (worker.ts) and posts snapshots to one Zustand store
+tests/         Vitest acceptance tests for phases 1-4
+tools/         fetch-osm-alignment.mjs
+```
+
+Each 0.5 s simulation step runs: train dynamics → network solve (voltages and loading) → alarms.
+Pantograph voltage feeds back into available tractive effort on the next step. The same seed gives the same results.
+
+## Known limitations (read before using the numbers)
+
+- **Alignment is approximate.** The centreline is hand-traced from public maps (`DERIVED`, not surveyed). Run
+  `npm run fetch-alignment` on a machine that can reach the OpenStreetMap Overpass API to replace it with OSM geometry,
+  then review the result. Validate against TRC engineering data before any engineering use.
+- **Electrical sites are schematic.** TPS, AT and neutral-section positions are `ASSUMED`; real locations are not public.
+- **The timetable is illustrative** (`ASSUMED`). Replace `src/data/timetable.ts` with TRC's published timetable.
+- **Calibration gap.** The model simulates 10 EMU services a day. TRC's published 36.77 GWh covers all electric services,
+  so the Energy tab's 24 h calibration shows what share of the published figure the modelled services explain.
+- The network solver uses an equivalent impedance per km for the AT system. A full nodal model is a later step.
+
+## Sources
+
+See [`src/data/sources.ts`](src/data/sources.ts) and the in-app **Sources and parameters** tab. Key references:
+TRC Annual GHG Emissions Report 2024–25, TRC SGR ESIA, Ministry of Transport budget 2026/27, International Railway Journal
+(Hyundai Rotem fleet), EN 50163 (supply voltages). Basemap © OpenStreetMap contributors, © CARTO.
