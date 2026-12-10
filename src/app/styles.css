@@ -73,4 +73,6 @@ footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-siz
 svg text { font-family: Inter, sans-serif; }
 .maplibregl-popup-content { background: var(--panel); color: var(--ink); }
 @media (max-width: 640px) { .map { height: 340px; } .app { padding: 12px; } }
-.tt td.pub { color: var(--ink); } .tt td.der { color: var(--quiet); font-style: italic; } .tt tr.done td { opacity: .55; }
+.tt td.pub { color: var(--ink); } .tt td.der { color: var(--quiet); font-style: italic; } .tt tr.done td { opacity: .55; } .tt tr.done td:first-child { opacity: 1; }
+.tt input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sim); cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }

@@ -34,7 +34,9 @@ export type Command =
   | { type: 'block'; blockId: string; action: 'fail' | 'reset' }
   | { type: 'bts'; btsId: string; up: boolean }
   | { type: 'fibre'; linkId: string; ok: boolean }
-  | { type: 'hold'; trainId: string; held: boolean };
+  | { type: 'hold'; trainId: string; held: boolean }
+  /** Timetable services switched off by the user: they are not started, and a train already out is withdrawn. */
+  | { type: 'services'; disabled: string[] };
 
 export interface TrainView extends TrainState {
   lngLat: LngLat;
@@ -53,6 +55,7 @@ export interface Snapshot {
   alarms: Alarm[];
   events: SimEvent[];
   signalling: SignallingState;
+  disabledServices: string[];
   totals: {
     tractionImportKWh: number;
     exportKWh: number;
@@ -76,6 +79,8 @@ export class Simulation {
   scenario: ScenarioId = 'normal';
   private rng: () => number;
   private started = new Set<string>();
+  /** Service ids the user has taken out of operation. */
+  disabled = new Set<string>();
   private plans = new Map<string, number[]>();
   private retiredEnergyKWh = 0;
   private retiredRegenKWh = 0;
@@ -150,6 +155,7 @@ export class Simulation {
   private spawnTrains() {
     const day = Math.floor(this.t / 86400);
     for (const s of SERVICES) {
+      if (this.disabled.has(s.id)) continue;
       const dep = day * 86400 + hhmmToS(s.departure);
       const key = `${s.id}:${day}`;
       if (this.started.has(key) || this.t < dep - 600 || this.t > dep + 60) continue;
@@ -228,6 +234,7 @@ export class Simulation {
   }
 
   command(c: Command) {
+    if (c.type === 'services') this.setDisabled(c.disabled);
     if (c.type === 'scenario') this.applyScenario(c.id);
     if (c.type === 'ack') this.alarms.acknowledge(c.alarmId, this.t);
     if (c.type === 'breaker') {
@@ -289,6 +296,22 @@ export class Simulation {
       if (tps) tps.available = c.available;
       this.alarms.log(this.t, 'electrical', `${c.tpsId} set ${c.available ? 'available' : 'out of service'} by user`);
     }
+  }
+
+  private setDisabled(ids: string[]) {
+    const known = new Set(SERVICES.map((s) => s.id));
+    const next = new Set(ids.filter((id) => known.has(id)));
+    for (const id of next) if (!this.disabled.has(id)) this.alarms.log(this.t, 'operations', `Service ${id} taken out of operation by user`);
+    for (const id of this.disabled) if (!next.has(id)) this.alarms.log(this.t, 'operations', `Service ${id} returned to operation by user`);
+    this.disabled = next;
+    this.trains = this.trains.filter((t) => {
+      if (!next.has(t.serviceId)) return true;
+      this.retiredEnergyKWh += t.energyKWh;
+      this.retiredRegenKWh += t.regenKWh;
+      this.signalling.holds = this.signalling.holds.filter((id) => id !== t.id);
+      if (t.mode !== 'finished') this.alarms.log(this.t, 'operations', `${t.id} (${t.serviceId}) withdrawn at ${(t.chainage / 1000).toFixed(1)} km`);
+      return false;
+    });
   }
 
   applyScenario(id: ScenarioId) {
@@ -372,6 +395,7 @@ export class Simulation {
       alarms: [...this.alarms.alarms.values()].map((a) => ({ ...a })),
       events: this.alarms.events.slice(-80),
       signalling: structuredClone(this.signalling),
+      disabledServices: [...this.disabled],
       totals: {
         tractionImportKWh: imp,
         exportKWh: exp,

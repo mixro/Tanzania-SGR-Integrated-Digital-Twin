@@ -20,7 +20,11 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
   if (m.type === 'speed') speed = m.value;
   if (m.type === 'pause') paused = m.value;
   if (m.type === 'command') sim.command(m.command);
-  if (m.type === 'reset') sim = new Simulation();
+  if (m.type === 'reset') {
+    const disabled = [...sim.disabled];
+    sim = new Simulation();
+    sim.command({ type: 'services', disabled });
+  }
   post();
 };
 
