@@ -202,7 +202,7 @@ function TrainGlyph({ t, x, stations, sel, onClick }: { t: TrainView; x: (ch: nu
         </g>
       )}
       <path d={`M ${tx} ${y} l ${-d * 9} -6 l 0 12 z`} fill={sel ? '#ffffff' : t.held ? '#f2b84b' : '#e6edf0'} stroke="#0b1418" strokeWidth={0.8} />
-      <text x={tx} y={y + (d === 1 ? -9 : 20)} fontSize={9.5} fill="#e6edf0" textAnchor="middle" className="mono">{t.id.replace('EMU-', '')}</text>
+      <text x={tx} y={y + (d === 1 ? -9 : 20)} fontSize={9.5} fill="#e6edf0" textAnchor="middle" className="mono">{t.id.replace('-', '')}</text>
       <title>{`${t.id} ${t.serviceId}: ${(t.speed * 3.6).toFixed(0)} km/h, ETCS ${t.etcs.mode}, MA ${(t.etcs.distToEoa / 1000).toFixed(1)} km${t.held ? ', waiting' : ''}`}</title>
     </g>
   );

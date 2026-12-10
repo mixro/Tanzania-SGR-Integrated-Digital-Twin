@@ -1,0 +1,56 @@
+import { describe, expect, test } from 'vitest';
+import { SOURCES } from '../src/data/sources';
+import { SERVICES, TIMETABLE_SOURCE_ID, hhmmToS } from '../src/data/timetable';
+import { Simulation } from '../src/engine/sim';
+import { stopsFor } from '../src/engine/train';
+
+describe('Published TRC timetable', () => {
+  const sim = new Simulation(2041, 5 * 3600);
+  test('the timetable points at a recorded source', () => {
+    expect(SOURCES.some((s) => s.id === TIMETABLE_SOURCE_ID)).toBe(true);
+  });
+  test('schedules keep the published times and run forward in time', () => {
+    for (const s of SERVICES) {
+      const plan = sim.schedule(s);
+      const stops = stopsFor(s, sim.corridor);
+      expect(stops[0]).toBe(s.timing[0].station);
+      expect(stops[stops.length - 1]).toBe(s.timing[s.timing.length - 1].station);
+      expect(plan.dep[0]).toBe(hhmmToS(s.departure));
+      for (const p of s.timing.slice(1)) {
+        const i = stops.indexOf(p.station);
+        expect(plan.arr[i]).toBe(hhmmToS(p.arr ?? p.dep!));
+      }
+      for (let i = 1; i < stops.length; i++) {
+        expect(plan.arr[i]).toBeGreaterThan(plan.dep[i - 1]);
+        expect(plan.dep[i]).toBeGreaterThanOrEqual(plan.arr[i]);
+      }
+    }
+  });
+  test('every service departs on time and reaches each published timing point within 10 minutes (crossings on the assumed loop layout cost a few minutes)', () => {
+    const s = new Simulation(2041, 5 * 3600);
+    const arrivals = new Map<string, number>();
+    const departures = new Map<string, number>();
+    const seen = new Set<string>();
+    for (let i = 0; i < 18.5 * 3600 * 2; i++) {
+      const before = new Map(s.trains.map((t) => [t.id, t.mode]));
+      s.step();
+      for (const t of s.trains) {
+        seen.add(t.id);
+        const was = before.get(t.id);
+        const st = t.stops[t.stopIndex];
+        if (was === 'running' && (t.mode === 'dwell' || t.mode === 'finished')) arrivals.set(`${t.serviceId}:${st}`, s.t);
+        if (was === 'waiting' && t.mode === 'running') departures.set(t.serviceId, s.t);
+      }
+    }
+    expect(seen.size).toBe(SERVICES.length);
+    for (const svc of SERVICES) {
+      expect(Math.abs(departures.get(svc.id)! - hhmmToS(svc.departure))).toBeLessThan(120);
+      for (const p of svc.timing.slice(1)) {
+        if (p.derived) continue;
+        const got = arrivals.get(`${svc.id}:${p.station}`)!;
+        expect(got, `${svc.id} at ${p.station}: ${[...arrivals.keys()].join(' ')}`).toBeDefined();
+        expect((got - hhmmToS(p.arr ?? p.dep!)) / 60, `${svc.id} at ${p.station}`).toBeLessThan(10);
+      }
+    }
+  }, 60_000);
+});

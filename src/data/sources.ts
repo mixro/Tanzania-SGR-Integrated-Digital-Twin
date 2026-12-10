@@ -18,6 +18,22 @@ export const SOURCES: Source[] = [
     note: 'Traction 36.77 GWh, stations 5.33 GWh, total 42.11 GWh, 16,716 tCO2e, factor 0.3974 kgCO2e/kWh',
   },
   {
+    id: 'trc-timetable-2026',
+    title: 'TRC releases new SGR timetable for Dar-Dodoma route',
+    publisher: 'Daily News (Tanzania Standard Newspapers), reporting the TRC timetable',
+    url: 'https://dailynews.co.tz/trc-releases-new-sgr-timetable-for-dar-dodoma-route/',
+    date: '2026-01-03',
+    note: 'Timetable in effect from 3 January 2026: express, EMU and ordinary services Dar es Salaam - Morogoro - Dodoma, with times at the three main stations. Cross-checked against Elimu Forum, "Ratiba ya SGR Dodoma to Dar" (11 March 2026, https://elimuforum.com/ratiba-ya-sgr-dodoma-to-dar-timetable/). TRC advises checking booking.trc.co.tz before travel.',
+  },
+  {
+    id: 'citizen-extra-emu-2026',
+    title: 'Tanzania railways body adds extra SGR train on Dodoma-Dar es Salaam route',
+    publisher: 'The Citizen',
+    url: 'https://www.thecitizen.co.tz/tanzania/news/national/tanzania-railways-body-adds-extra-sgr-train-on-dodoma-dar-es-salaam-route-5509868',
+    date: '2026-06-25',
+    note: 'Friday-only special EMU leaving Dodoma at 19:10; not in the simulated base timetable.',
+  },
+  {
     id: 'trc-esia',
     title: 'SGR Environmental and Social Impact Assessment',
     publisher: 'TRC',

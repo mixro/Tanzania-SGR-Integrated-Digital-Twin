@@ -1,0 +1,21 @@
+import type { ReactNode } from 'react';
+import type { Tab } from '../store';
+
+const Svg = ({ children }: { children: ReactNode }) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+
+export const TAB_ICONS: Record<Tab, ReactNode> = {
+  overview: <Svg><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></Svg>,
+  train: <Svg><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 11h14M9 21l-2-4M15 21l2-4" /><circle cx="9" cy="14" r=".6" fill="currentColor" /><circle cx="15" cy="14" r=".6" fill="currentColor" /></Svg>,
+  operations: <Svg><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>,
+  electrical: <Svg><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></Svg>,
+  mechanical: <Svg><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></Svg>,
+  signalling: <Svg><rect x="8" y="2" width="8" height="14" rx="4" /><circle cx="12" cy="6.5" r="1.4" /><circle cx="12" cy="11.5" r="1.4" /><path d="M12 16v6M8 22h8" /></Svg>,
+  energy: <Svg><path d="M3 20h18" /><path d="M6 20V12M11 20V6M16 20v-9M21 20V9" /></Svg>,
+  sources: <Svg><path d="M4 4h11l5 5v11H4z" /><path d="M15 4v5h5M8 13h8M8 17h6" /></Svg>,
+};
+
+export const MenuIcon = ({ collapsed }: { collapsed: boolean }) => (
+  <Svg>{collapsed ? <path d="M9 6l6 6-6 6" /> : <path d="M15 6l-6 6 6 6" />}</Svg>
+);

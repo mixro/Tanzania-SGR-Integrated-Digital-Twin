@@ -6,7 +6,7 @@ import { Corridor } from './corridor';
 import { createNetwork, solveNetwork, tpsImpedance, type NetworkState } from './network';
 import { makeRng } from './rng';
 import { createSignalling, signallingAlarms, updateSignalling, type SignallingState } from './signalling';
-import { createTrain, stepTrain, type TrainState } from './train';
+import { createTrain, stepTrain, stopsFor, type TrainState } from './train';
 import type { LngLat } from './types';
 
 export type ScenarioId = 'normal' | 'tps-outage' | 'feeder-trip' | 'low-grid' | 'axle-counter' | 'gsmr-outage' | 'fibre-cut';
@@ -88,9 +88,9 @@ export class Simulation {
     this.alarms.log(this.t, 'system', `Simulation started, seed ${seed}. All values are SIMULATED.`);
   }
 
-  /** Planned arrival offsets (s) from departure for a pattern: an isolated reference run, plus 4% recovery time. */
+  /** Planned arrival offsets (s) from departure for a stopping pattern: an isolated reference run, plus 4% recovery time. */
   plannedOffsets(service: ServiceDef): number[] {
-    const key = `${service.pattern}:${service.direction}`;
+    const key = stopsFor(service, this.corridor).join('-');
     const cached = this.plans.get(key);
     if (cached) return cached;
     const t = createTrain(service, this.corridor, 0, 0.75);
@@ -108,6 +108,45 @@ export class Simulation {
     return offsets;
   }
 
+  /**
+   * Scheduled arrival and departure (absolute s) at every stop of a service. Times at
+   * published timing points are used as given; times at the stops in between are
+   * spread in proportion to the reference run (DERIVED).
+   */
+  schedule(service: ServiceDef, dayStart = 0): { arr: number[]; dep: number[]; published: boolean[] } {
+    const stops = stopsFor(service, this.corridor);
+    const ref = this.plannedOffsets(service);
+    const n = stops.length;
+    const dwellAt = (i: number) => (this.corridor.stationById(stops[i]).major ? SIM.dwellMajorS : SIM.dwellMinorS);
+    const arr: number[] = new Array(n).fill(NaN);
+    const dep: number[] = new Array(n).fill(NaN);
+    const published = stops.map((id) => service.timing.some((p) => p.station === id && !p.derived));
+    const anchors: number[] = [];
+    stops.forEach((id, i) => {
+      const p = service.timing.find((x) => x.station === id);
+      if (!p) return;
+      anchors.push(i);
+      if (i === 0) {
+        arr[0] = dep[0] = dayStart + hhmmToS(p.dep ?? p.arr!);
+        return;
+      }
+      arr[i] = dayStart + hhmmToS(p.arr ?? p.dep!);
+      dep[i] = p.dep && p.arr ? dayStart + hhmmToS(p.dep) : arr[i] + dwellAt(i);
+    });
+    for (let k = 0; k < anchors.length - 1; k++) {
+      const a = anchors[k];
+      const b = anchors[k + 1];
+      const refA = ref[a] + (a > 0 ? dwellAt(a) : 0);
+      const span = Math.max(1, ref[b] - refA);
+      for (let i = a + 1; i < b; i++) {
+        arr[i] = Math.round(dep[a] + ((ref[i] - refA) / span) * (arr[b] - dep[a]));
+        dep[i] = arr[i] + dwellAt(i);
+      }
+    }
+    dep[n - 1] = arr[n - 1];
+    return { arr, dep, published };
+  }
+
   private spawnTrains() {
     const day = Math.floor(this.t / 86400);
     for (const s of SERVICES) {
@@ -117,7 +156,10 @@ export class Simulation {
       if (this.trains.some((t) => t.id === s.trainSet)) continue;
       this.started.add(key);
       const train = createTrain(s, this.corridor, dep, 0.55 + 0.4 * this.rng(), this.rng);
-      train.scheduled = this.plannedOffsets(s).map((o) => dep + o);
+      const plan = this.schedule(s, day * 86400);
+      train.scheduled = plan.arr;
+      train.scheduledDep = plan.dep;
+      train.publishedStop = plan.published;
       this.trains.push(train);
       this.alarms.log(this.t, 'operations', `${train.id} (${s.id}) ready at ${this.corridor.stationById(train.stops[0]).name}, ${train.passengers} passengers`);
     }
@@ -300,6 +342,8 @@ export class Simulation {
       return {
         ...t,
         scheduled: [...t.scheduled],
+        scheduledDep: [...t.scheduledDep],
+        publishedStop: [...t.publishedStop],
         stops: [...t.stops],
         lngLat: p.lngLat,
         bearing: t.direction === 1 ? p.bearing : (p.bearing + 180) % 360,
