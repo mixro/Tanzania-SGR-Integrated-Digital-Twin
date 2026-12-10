@@ -36,7 +36,11 @@ export type Command =
   | { type: 'fibre'; linkId: string; ok: boolean }
   | { type: 'hold'; trainId: string; held: boolean }
   /** Timetable services switched off by the user: they are not started, and a train already out is withdrawn. */
-  | { type: 'services'; disabled: string[] };
+  | { type: 'services'; disabled: string[] }
+  /** Speed limit for one train (null removes it). */
+  | { type: 'speed-limit'; trainId: string; kmh: number | null }
+  /** Stop a train where it is (or keep it at its platform) / let it continue. */
+  | { type: 'stop'; trainId: string; stop: boolean };
 
 export interface TrainView extends TrainState {
   lngLat: LngLat;
@@ -235,6 +239,17 @@ export class Simulation {
 
   command(c: Command) {
     if (c.type === 'services') this.setDisabled(c.disabled);
+    if (c.type === 'speed-limit' || c.type === 'stop') {
+      const t = this.trains.find((x) => x.id === c.trainId);
+      if (!t || t.mode === 'finished') return;
+      if (c.type === 'speed-limit') {
+        t.userLimitMs = c.kmh === null ? null : Math.max(5, c.kmh) / 3.6;
+        this.alarms.log(this.t, 'operations', c.kmh === null ? `Speed limit on ${t.id} removed by user` : `${t.id} limited to ${c.kmh} km/h by user`);
+      } else {
+        t.userStop = c.stop;
+        this.alarms.log(this.t, 'operations', c.stop ? `${t.id} ordered to stop by user` : `${t.id} allowed to continue by user`);
+      }
+    }
     if (c.type === 'scenario') this.applyScenario(c.id);
     if (c.type === 'ack') this.alarms.acknowledge(c.alarmId, this.t);
     if (c.type === 'breaker') {

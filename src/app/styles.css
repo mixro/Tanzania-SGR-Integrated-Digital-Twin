@@ -76,3 +76,6 @@ svg text { font-family: Inter, sans-serif; }
 .tt td.pub { color: var(--ink); } .tt td.der { color: var(--quiet); font-style: italic; } .tt tr.done td { opacity: .55; } .tt tr.done td:first-child { opacity: 1; }
 .tt input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sim); cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
+
+.trainctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 4px; padding: 8px; background: var(--panel2); border-radius: 8px; }
+.trainctl select { min-height: 28px; font-size: 12px; margin-left: 4px; }

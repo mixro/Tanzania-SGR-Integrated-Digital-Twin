@@ -20,6 +20,35 @@ export function Kpis({ snap }: { snap: Snapshot }) {
 
 const modeText = (t: TrainView) => (t.mode === 'waiting' ? 'Waiting to depart' : t.mode === 'dwell' ? 'At platform' : t.mode === 'finished' ? 'Terminated' : t.speed > 0.5 ? 'Running' : 'Stopped');
 
+const LIMITS = [40, 60, 80, 100, 120, 140];
+
+/** Driver / dispatcher controls for the selected train. */
+function TrainControl({ t, held }: { t: TrainView; held: boolean }) {
+  const command = useApp((s) => s.command);
+  if (t.mode === 'finished') return null;
+  const atPlatform = t.mode === 'waiting' || t.mode === 'dwell';
+  const limit = t.userLimitMs === null ? '' : String(Math.round(t.userLimitMs * 3.6));
+  return (
+    <div className="trainctl" role="group" aria-label={`Control ${t.id}`}>
+      <button className={`small ${t.userStop ? 'on' : ''}`} onClick={() => command({ type: 'stop', trainId: t.id, stop: !t.userStop })}>
+        {t.userStop ? 'Continue' : atPlatform ? 'Keep at platform' : 'Stop now'}
+      </button>
+      {atPlatform && (
+        <button className={`small ${held ? 'on' : ''}`} onClick={() => command({ type: 'hold', trainId: t.id, held: !held })} title="Dispatcher hold: no route is set for this train">
+          {held ? 'Release hold' : 'Hold (dispatcher)'}
+        </button>
+      )}
+      <label className="hint">
+        Speed limit{' '}
+        <select value={limit} onChange={(e) => command({ type: 'speed-limit', trainId: t.id, kmh: e.target.value === '' ? null : Number(e.target.value) })}>
+          <option value="">None (line speed)</option>
+          {LIMITS.map((k) => <option key={k} value={k}>{k} km/h</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+
 export function TrainPanel({ snap }: { snap: Snapshot }) {
   const selected = useApp((s) => s.selectedTrain);
   const select = useApp((s) => s.select);
@@ -39,6 +68,7 @@ export function TrainPanel({ snap }: { snap: Snapshot }) {
           <div className="hint">
             {EMU8.name.value}, {EMU8.cars.value} cars, {EMU8.seats.value} seats <Tag p="PUBLISHED" sourceId="irj-hyundai-rotem" /> · {t.direction === 1 ? 'Dar es Salaam → Dodoma' : 'Dodoma → Dar es Salaam'} · {modeText(t)}
           </div>
+          <TrainControl t={t} held={snap.signalling.holds.includes(t.id)} />
           <div style={{ margin: '8px 0 4px' }} className="bar"><div style={{ width: `${(t.progress * 100).toFixed(1)}%` }} /></div>
           <div className="hint">Journey {(t.progress * 100).toFixed(0)}% · {(t.distanceM / 1000).toFixed(1)} km travelled</div>
           <Row label="Speed"><Value v={t.speed * 3.6} unit="km/h" p="SIMULATED" digits={0} /></Row>
