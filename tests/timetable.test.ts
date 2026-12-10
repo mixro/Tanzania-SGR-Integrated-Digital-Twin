@@ -54,3 +54,25 @@ describe('Published TRC timetable', () => {
     }
   }, 60_000);
 });
+
+describe('Selecting trains in operation', () => {
+  test('a disabled service never starts and a running one is withdrawn', () => {
+    const s = new Simulation(2041, 5 * 3600);
+    s.command({ type: 'services', disabled: ['EXP-0600'] });
+    s.run(2 * 3600);
+    expect(s.trains.some((t) => t.serviceId === 'EXP-0600')).toBe(false);
+    expect(s.trains.some((t) => t.serviceId === 'EXP-0515')).toBe(true);
+    s.command({ type: 'services', disabled: ['EXP-0515'] });
+    expect(s.trains.some((t) => t.serviceId === 'EXP-0515')).toBe(false);
+    expect(s.snapshot().disabledServices).toEqual(['EXP-0515']);
+    s.run(60);
+    expect(s.trains.some((t) => t.serviceId === 'EXP-0515')).toBe(false);
+  });
+  test('with every service off, nothing runs and no traction energy is drawn', () => {
+    const s = new Simulation(2041, 5 * 3600);
+    s.command({ type: 'services', disabled: SERVICES.map((x) => x.id) });
+    s.run(6 * 3600);
+    expect(s.trains).toHaveLength(0);
+    expect(s.snapshot().totals.trainEnergyKWh).toBe(0);
+  });
+});

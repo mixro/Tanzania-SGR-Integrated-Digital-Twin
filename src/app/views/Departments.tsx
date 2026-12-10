@@ -60,6 +60,10 @@ const stationName = (id: string) => STATIONS.find((s) => s.id === id)?.name ?? i
 /** The published TRC timetable with each service's state in the simulation. */
 function TimetableTable({ snap }: { snap: Snapshot }) {
   const select = useApp((s) => s.select);
+  const command = useApp((s) => s.command);
+  const off = new Set(snap.disabledServices);
+  const setOff = (ids: string[]) => command({ type: 'services', disabled: ids });
+  const toggle = (id: string) => setOff(off.has(id) ? [...off].filter((x) => x !== id) : [...off, id]);
   const tod = snap.t % 86400;
   const cell = (svcId: string, station: string) => {
     const p = SERVICES.find((s) => s.id === svcId)!.timing.find((x) => x.station === station);
@@ -70,20 +74,30 @@ function TimetableTable({ snap }: { snap: Snapshot }) {
   const rows = [...SERVICES].sort((a, b) => hhmmToS(a.departure) - hhmmToS(b.departure));
   return (
     <div style={{ marginTop: 16 }}>
-      <h2><span>TRC timetable, from {TIMETABLE_EFFECTIVE}</span><Tag p="PUBLISHED" long /></h2>
+      <h2>
+        <span>TRC timetable, from {TIMETABLE_EFFECTIVE} <Tag p="PUBLISHED" long /></span>
+        <span className="controls">
+          <span className="hint">{SERVICES.length - off.size} of {SERVICES.length} services in operation</span>
+          <button className="small" onClick={() => setOff([])} disabled={off.size === 0}>All</button>
+          <button className="small" onClick={() => setOff(SERVICES.map((x) => x.id))} disabled={off.size === SERVICES.length}>None</button>
+        </span>
+      </h2>
       <div className="scroll">
         <table className="tt">
-          <thead><tr><th>Service</th><th>Type</th><th>Route</th><th>Dar es Salaam</th><th>Morogoro</th><th>Dodoma</th><th>State</th></tr></thead>
+          <thead><tr><th>Run</th><th>Service</th><th>Type</th><th>Route</th><th>Dar es Salaam</th><th>Morogoro</th><th>Dodoma</th><th>State</th></tr></thead>
           <tbody>
             {rows.map((s) => {
               const tr = snap.trains.find((t) => t.serviceId === s.id);
               const last = s.timing[s.timing.length - 1];
               const end = hhmmToS(last.arr ?? last.dep!);
-              const state = tr
+              const state = off.has(s.id) ? 'Off' : tr
                 ? tr.mode === 'finished' ? 'Arrived' : tr.mode === 'waiting' ? 'At platform' : tr.delayS > 120 ? `Running, ${Math.round(tr.delayS / 60)} min late` : 'Running'
                 : tod > end ? 'Completed' : 'Not started';
               return (
-                <tr key={s.id} className={state === 'Completed' ? 'done' : ''} onClick={() => tr && select(tr.id)} style={{ cursor: tr ? 'pointer' : undefined }} title={s.note}>
+                <tr key={s.id} className={state === 'Completed' || off.has(s.id) ? 'done' : ''} onClick={() => tr && select(tr.id)} style={{ cursor: tr ? 'pointer' : undefined }} title={s.note}>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" checked={!off.has(s.id)} onChange={() => toggle(s.id)} aria-label={`Run ${s.id}`} />
+                  </td>
                   <td className="mono">{s.id}</td>
                   <td>{KIND_LABEL[s.kind]}</td>
                   <td>{stationName(s.timing[0].station)} → {stationName(last.station)}{s.note ? ' ⓘ' : ''}</td>
@@ -96,7 +110,7 @@ function TimetableTable({ snap }: { snap: Snapshot }) {
         </table>
       </div>
       <div className="hint" style={{ marginTop: 6 }}>
-        Times at Dar es Salaam, Morogoro and Dodoma are as published (source: {SOURCES.find((x) => x.id === TIMETABLE_SOURCE_ID)?.title}). Times at the other stations are derived by the engine. Trains pace themselves to these times and wait at stations rather than leave early; crossings on the assumed passing-loop layout can still cost a few minutes. Hover a row marked ⓘ for how an ambiguous entry was read. * = derived.
+        Times at Dar es Salaam, Morogoro and Dodoma are as published (source: {SOURCES.find((x) => x.id === TIMETABLE_SOURCE_ID)?.title}). Times at the other stations are derived by the engine. Trains pace themselves to these times and wait at stations rather than leave early; crossings on the assumed passing-loop layout can still cost a few minutes. Hover a row marked ⓘ for how an ambiguous entry was read. * = derived. Untick a service to take it out of operation: a train already out is withdrawn at once, and a service switched back on runs from its next departure.
         Express and ordinary trains are locomotive-hauled in service but are simulated here with the EMU model.
       </div>
     </div>

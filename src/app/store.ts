@@ -23,6 +23,19 @@ interface AppState {
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
 const send = (m: ToWorker) => worker.postMessage(m);
 
+/** Services switched off by the user are remembered between visits. */
+const DISABLED_KEY = 'sgr-twin:disabled-services';
+const loadDisabled = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(DISABLED_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+const initialDisabled = loadDisabled();
+if (initialDisabled.length) send({ type: 'command', command: { type: 'services', disabled: initialDisabled } });
+
 /** One store: every department view is a selector over the same simulation snapshot. */
 export const useApp = create<AppState>((set, get) => ({
   snap: null,
@@ -43,7 +56,12 @@ export const useApp = create<AppState>((set, get) => ({
     send({ type: 'pause', value: paused });
     set({ paused });
   },
-  command: (command) => send({ type: 'command', command }),
+  command: (command) => {
+    if (command.type === 'services') {
+      try { localStorage.setItem(DISABLED_KEY, JSON.stringify(command.disabled)); } catch { /* storage unavailable */ }
+    }
+    send({ type: 'command', command });
+  },
   reset: () => send({ type: 'reset' }),
 }));
 
