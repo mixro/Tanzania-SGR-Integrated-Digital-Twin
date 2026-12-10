@@ -71,7 +71,7 @@ export const PUBLISHED_TRAFFIC = {
 
 export const SIM = {
   stepS: 0.5,
-  startTimeS: 5 * 3600 + 58 * 60,
+  startTimeS: 5 * 3600 + 5 * 60, // just before the first published departure (05:15 from Dodoma)
   seed: 2041,
   dwellMinorS: 120,
   dwellMajorS: 300,

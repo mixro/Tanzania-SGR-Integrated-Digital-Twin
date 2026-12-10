@@ -8,10 +8,10 @@ const atStart = (startH: number) => new Simulation(2041, startH * 3600);
 
 describe('Phase 4: signalling and telecoms', () => {
   test('a full service day runs without ETCS interventions or deadlock, and opposing trains cross at stations', () => {
-    const s = atStart(5.9);
+    const s = atStart(5);
     const maxHeld: Record<string, number> = {};
     let minGap = Infinity;
-    for (let i = 0; i < 17 * 3600 * 2; i++) {
+    for (let i = 0; i < 18.5 * 3600 * 2; i++) {
       s.step();
       const run = s.trains.filter((t) => t.mode === 'running' && t.speed > 0.3);
       for (const a of run) for (const b of run) if (a.id < b.id && a.direction !== b.direction) {
@@ -29,7 +29,7 @@ describe('Phase 4: signalling and telecoms', () => {
     expect(Math.max(...Object.values(maxHeld))).toBeGreaterThan(60);
     expect(Math.max(...Object.values(maxHeld))).toBeLessThan(40 * 60);
     expect(minGap).toBeGreaterThan(SIGNALLING.trainLengthM.value);
-  });
+  }, 60_000);
 
   test('a failed axle counter stops trains short of it; after reset the next train sweeps it on sight', () => {
     const s = atStart(5.9);
@@ -37,7 +37,7 @@ describe('Phase 4: signalling and telecoms', () => {
     const failed = s.signalling.blocks.find((b) => b.failed)!;
     expect(failed).toBeDefined();
     s.run(2 * 3600);
-    const t = s.trains.find((x) => x.id === 'EMU-01')!;
+    const t = s.trains.find((x) => x.id === 'EXP-1')!;
     expect(t.speed).toBe(0);
     expect(t.chainage).toBeLessThan(failed.fromCh);
     expect(failed.fromCh - t.chainage).toBeLessThan(20);
@@ -58,7 +58,7 @@ describe('Phase 4: signalling and telecoms', () => {
   });
 
   test('a GSM-R gap: the train keeps its last authority, stops after the timeout, then proceeds in Staff Responsible', () => {
-    const s = atStart(5.9);
+    const s = atStart(5);
     s.command({ type: 'scenario', id: 'gsmr-outage' });
     const modes = new Set<string>();
     let lostAt = -1;
@@ -66,10 +66,10 @@ describe('Phase 4: signalling and telecoms', () => {
     let alarmSeen = false;
     for (let i = 0; i < 5 * 3600 * 2; i++) {
       s.step();
-      const t = s.trains.find((x) => x.id === 'EMU-02');
+      const t = s.trains.find((x) => x.id === 'EXP-2');
       if (!t || t.mode === 'finished') continue;
       modes.add(t.etcs.mode);
-      if (s.alarms.alarms.get('EMU-02:radio')?.state === 'active') alarmSeen = true;
+      if (s.alarms.alarms.get('EXP-2:radio')?.state === 'active') alarmSeen = true;
       if (t.etcs.radio === null && lostAt < 0 && t.mode === 'running') lostAt = s.t;
       if (lostAt > 0 && stoppedAt < 0 && t.speed === 0 && t.etcs.radio === null) stoppedAt = s.t;
       if (t.etcs.mode === 'SR') expect(t.speed * 3.6).toBeLessThanOrEqual(SIGNALLING.sweepSpeedKmh.value + 1);
@@ -98,12 +98,12 @@ describe('Phase 4: signalling and telecoms', () => {
 
   test('a dispatcher hold keeps a train at its platform until released', () => {
     const s = atStart(5.9);
-    s.command({ type: 'hold', trainId: 'EMU-01', held: true });
+    s.command({ type: 'hold', trainId: 'EXP-1', held: true });
     s.run(0.5 * 3600);
-    const t = s.trains.find((x) => x.id === 'EMU-01')!;
+    const t = s.trains.find((x) => x.id === 'EXP-1')!;
     expect(t.mode).toBe('waiting');
     expect(t.etcs.mode).toBe('SB');
-    s.command({ type: 'hold', trainId: 'EMU-01', held: false });
+    s.command({ type: 'hold', trainId: 'EXP-1', held: false });
     s.run(300);
     expect(t.mode).toBe('running');
     expect(t.chainage).toBeGreaterThan(100);

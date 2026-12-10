@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { EMU8, PUBLISHED_ENERGY, PUBLISHED_TRAFFIC, SUPPLY } from '../../data/params';
 import { SIGNALLING } from '../../data/signalling';
 import { SOURCES } from '../../data/sources';
-import { TIMETABLE_PROVENANCE } from '../../data/timetable';
+import { KIND_LABEL, SERVICES, TIMETABLE_EFFECTIVE, TIMETABLE_PROVENANCE, TIMETABLE_SOURCE_ID, hhmmToS } from '../../data/timetable';
+import { STATIONS } from '../../data/corridor';
 import { SCENARIOS, Simulation, type Snapshot } from '../../engine/sim';
 import type { Provenance } from '../../engine/types';
 import { fmtHM, useApp } from '../store';
@@ -16,14 +17,15 @@ export function OperationsView({ snap }: { snap: Snapshot }) {
   return (
     <div className="row">
       <section className="panel grow">
-        <h2><span>Services</span><span>Timetable <Tag p={TIMETABLE_PROVENANCE} long /></span></h2>
+        <h2><span>Trains in service</span><span>Timetable <Tag p={TIMETABLE_PROVENANCE} long /></span></h2>
         <div className="scroll">
           <table>
-            <thead><tr><th>Train</th><th>Service</th><th>Direction</th><th>Status</th><th>Speed</th><th>Next station</th><th>ETA</th><th>Delay</th><th>Load</th></tr></thead>
+            <thead><tr><th>Train</th><th>Service</th><th>Type</th><th>Direction</th><th>Status</th><th>Speed</th><th>Next station</th><th>ETA</th><th>Delay</th><th>Load</th></tr></thead>
             <tbody>
               {snap.trains.map((t) => (
                 <tr key={t.id} className={t.id === selected ? 'sel' : ''} onClick={() => select(t.id)} style={{ cursor: 'pointer' }}>
                   <td className="mono">{t.id}</td><td className="mono">{t.serviceId}</td>
+                  <td>{KIND_LABEL[t.kind]}</td>
                   <td>{t.direction === 1 ? '→ Dodoma' : '→ Dar es Salaam'}</td>
                   <td>{t.mode}</td>
                   <td><Value v={t.speed * 3.6} unit="km/h" p="SIMULATED" digits={0} /></td>
@@ -37,6 +39,7 @@ export function OperationsView({ snap }: { snap: Snapshot }) {
           </table>
         </div>
         {snap.trains.length === 0 && <div className="hint">No trains in service at this time. Increase the simulation speed to reach the next departure.</div>}
+        <TimetableTable snap={snap} />
       </section>
       <div className="side" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <section className="panel">
@@ -47,6 +50,54 @@ export function OperationsView({ snap }: { snap: Snapshot }) {
           <div className="kv"><span>Electric locomotives (not simulated)</span><Value v={PUBLISHED_TRAFFIC.fleetLocos.value} unit="E6800" p="PUBLISHED" digits={0} sourceId="irj-hyundai-rotem" /></div>
         </section>
         <EventsPanel snap={snap} department="operations" />
+      </div>
+    </div>
+  );
+}
+
+const stationName = (id: string) => STATIONS.find((s) => s.id === id)?.name ?? id;
+
+/** The published TRC timetable with each service's state in the simulation. */
+function TimetableTable({ snap }: { snap: Snapshot }) {
+  const select = useApp((s) => s.select);
+  const tod = snap.t % 86400;
+  const cell = (svcId: string, station: string) => {
+    const p = SERVICES.find((s) => s.id === svcId)!.timing.find((x) => x.station === station);
+    if (!p) return <td>—</td>;
+    const txt = p.arr && p.dep ? `${p.arr} / ${p.dep}` : (p.dep ?? p.arr);
+    return <td className={`mono ${p.derived ? 'der' : 'pub'}`} title={p.derived ? 'DERIVED: not given clearly in the source' : 'PUBLISHED'}>{txt}{p.derived ? '*' : ''}</td>;
+  };
+  const rows = [...SERVICES].sort((a, b) => hhmmToS(a.departure) - hhmmToS(b.departure));
+  return (
+    <div style={{ marginTop: 16 }}>
+      <h2><span>TRC timetable, from {TIMETABLE_EFFECTIVE}</span><Tag p="PUBLISHED" long /></h2>
+      <div className="scroll">
+        <table className="tt">
+          <thead><tr><th>Service</th><th>Type</th><th>Route</th><th>Dar es Salaam</th><th>Morogoro</th><th>Dodoma</th><th>State</th></tr></thead>
+          <tbody>
+            {rows.map((s) => {
+              const tr = snap.trains.find((t) => t.serviceId === s.id);
+              const last = s.timing[s.timing.length - 1];
+              const end = hhmmToS(last.arr ?? last.dep!);
+              const state = tr
+                ? tr.mode === 'finished' ? 'Arrived' : tr.mode === 'waiting' ? 'At platform' : tr.delayS > 120 ? `Running, ${Math.round(tr.delayS / 60)} min late` : 'Running'
+                : tod > end ? 'Completed' : 'Not started';
+              return (
+                <tr key={s.id} className={state === 'Completed' ? 'done' : ''} onClick={() => tr && select(tr.id)} style={{ cursor: tr ? 'pointer' : undefined }} title={s.note}>
+                  <td className="mono">{s.id}</td>
+                  <td>{KIND_LABEL[s.kind]}</td>
+                  <td>{stationName(s.timing[0].station)} → {stationName(last.station)}{s.note ? ' ⓘ' : ''}</td>
+                  {cell(s.id, 'DAR')}{cell(s.id, 'MOR')}{cell(s.id, 'DOD')}
+                  <td>{state}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="hint" style={{ marginTop: 6 }}>
+        Times at Dar es Salaam, Morogoro and Dodoma are as published (source: {SOURCES.find((x) => x.id === TIMETABLE_SOURCE_ID)?.title}). Times at the other stations are derived by the engine. Trains pace themselves to these times and wait at stations rather than leave early; crossings on the assumed passing-loop layout can still cost a few minutes. Hover a row marked ⓘ for how an ambiguous entry was read. * = derived.
+        Express and ordinary trains are locomotive-hauled in service but are simulated here with the EMU model.
       </div>
     </div>
   );
@@ -142,7 +193,7 @@ function Calibration() {
   return (
     <section className="panel">
       <h2>Calibration against the published traction energy</h2>
-      <div className="hint" style={{ marginBottom: 8 }}>Runs one full simulated weekday in your browser and scales it to a year. The published figure covers every TRC electric service on the line; this model simulates only the 10 EMU services in its timetable, so a gap is expected until the full timetable and locomotive-hauled and freight trains are added.</div>
+      <div className="hint" style={{ marginBottom: 8 }}>Runs one full simulated weekday in your browser and scales it to a year. The published figure covers every TRC electric service on the line; this model simulates the 10 daily passenger services of the published January 2026 timetable (all with the EMU model), so a gap is expected until locomotive-hauled dynamics and freight trains are added.</div>
       <button onClick={run} disabled={busy}>{busy ? 'Running a simulated day…' : 'Run 24-hour calibration'}</button>
       {res && (
         <div style={{ marginTop: 10 }}>

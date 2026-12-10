@@ -1,11 +1,18 @@
 import { EMU8, SUPPLY, SIM } from '../data/params';
-import { EXPRESS_STOPS, type ServiceDef } from '../data/timetable';
+import type { ServiceDef } from '../data/timetable';
 import type { Corridor, Station } from './corridor';
 import { initCars, initPantographs, stepBearings, type CarState, type PantographState } from './mechanical';
 import { makeRng } from './rng';
 import { MECH } from '../data/consist';
 
 const G = 9.81;
+
+/**
+ * Driver pacing against the timetable (ASSUMED): target cruise = required average
+ * speed to the next stop x factor + margin, never below minMs. The factor and
+ * margin cover acceleration and braking, so the train arrives slightly early.
+ */
+const PACING = { factor: 1.12, marginMs: 3, minMs: 16 };
 
 export type TrainMode = 'waiting' | 'dwell' | 'running' | 'finished';
 
@@ -43,7 +50,10 @@ export interface TrainState {
   stopIndex: number; // index into stops of the NEXT stop (or the one we are dwelling at)
   dwellUntil: number;
   departureS: number;
-  scheduled: number[]; // scheduled arrival seconds per stop (from planned run)
+  scheduled: number[]; // scheduled arrival seconds per stop ([0] = origin departure)
+  scheduledDep: number[]; // scheduled departure seconds per stop (empty for isolated runs)
+  publishedStop: boolean[]; // true where the stop's time comes from the published timetable
+  kind: ServiceDef['kind'];
   passengers: number;
   massKg: number;
   // electrical
@@ -74,10 +84,16 @@ export interface TrainState {
 
 const kN = 1000;
 
+/** Stops in travel order: origin to destination, every station ('all') or only the timing points ('express'). */
 export function stopsFor(service: ServiceDef, corridor: Corridor): string[] {
   const ids = corridor.stations.map((s) => s.id);
   const ordered = service.direction === 1 ? ids : [...ids].reverse();
-  return service.pattern === 'express' ? ordered.filter((id) => EXPRESS_STOPS.includes(id)) : ordered;
+  const from = ordered.indexOf(service.timing[0].station);
+  const to = ordered.indexOf(service.timing[service.timing.length - 1].station);
+  const run = ordered.slice(from, to + 1);
+  if (service.pattern === 'all') return run;
+  const timing = new Set(service.timing.map((p) => p.station));
+  return run.filter((id) => timing.has(id));
 }
 
 export function createTrain(service: ServiceDef, corridor: Corridor, departureS: number, loadFactor: number, rng: () => number = makeRng(departureS + service.direction)): TrainState {
@@ -99,6 +115,9 @@ export function createTrain(service: ServiceDef, corridor: Corridor, departureS:
     dwellUntil: departureS,
     departureS,
     scheduled: [],
+    scheduledDep: [],
+    publishedStop: [],
+    kind: service.kind,
     passengers,
     massKg: EMU8.emptyMassT.value * 1000 + passengers * EMU8.passengerMassKg.value,
     pantographKV: SUPPLY.noLoadKV.value,
@@ -211,6 +230,13 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
     vTarget = Math.min(vTarget, brakingCurve(vL, d - 200, bPlan));
     if (t.speed > vL) aReq = Math.max(aReq, (t.speed * t.speed - vL * vL) / (2 * Math.max(1, d - 200)));
   }
+  // Timetable pacing: when ahead of time, cruise only as fast as needed to arrive on schedule
+  const schedArr = t.scheduled[t.stopIndex];
+  if (schedArr !== undefined && distToStop > 2000) {
+    const left = schedArr - now;
+    const vNeed = left > 60 ? distToStop / left : Infinity;
+    vTarget = Math.min(vTarget, Math.max(PACING.minMs, vNeed * PACING.factor + PACING.marginMs));
+  }
   vTarget = Math.min(vTarget, brakingCurve(0, distToStop - 0.5, bPlan));
   // ETCS: end of authority (5 m short) and on-sight areas
   const e = t.etcs;
@@ -308,8 +334,9 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
     } else {
       t.mode = 'dwell';
       const dwell = stop.major ? SIM.dwellMajorS : SIM.dwellMinorS;
-      // Never depart before the timetable: hold until scheduled arrival + dwell
-      t.dwellUntil = Math.max(now + dwell, (sched ?? now) + dwell);
+      // Never depart before the timetable; a late train takes the minimum dwell
+      const schedDep = t.scheduledDep[t.stopIndex] ?? (sched ?? now) + dwell;
+      t.dwellUntil = Math.max(now + Math.min(dwell, SIM.dwellMinorS), schedDep);
     }
   }
 }
