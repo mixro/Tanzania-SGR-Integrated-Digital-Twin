@@ -40,7 +40,9 @@ export type Command =
   /** Speed limit for one train (null removes it). */
   | { type: 'speed-limit'; trainId: string; kmh: number | null }
   /** Stop a train where it is (or keep it at its platform) / let it continue. */
-  | { type: 'stop'; trainId: string; stop: boolean };
+  | { type: 'stop'; trainId: string; stop: boolean }
+  /** Start a timetable service now, outside its timetabled departure. */
+  | { type: 'dispatch'; serviceId: string };
 
 export interface TrainView extends TrainState {
   lngLat: LngLat;
@@ -72,6 +74,8 @@ export interface Snapshot {
   };
   voltageProfile: { chainage: number; kv: number }[];
 }
+
+const fmtHMs = (t: number) => `${String(Math.floor((t % 86400) / 3600)).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
 
 export class Simulation {
   readonly corridor = new Corridor();
@@ -165,14 +169,41 @@ export class Simulation {
       if (this.started.has(key) || this.t < dep - 600 || this.t > dep + 60) continue;
       if (this.trains.some((t) => t.id === s.trainSet)) continue;
       this.started.add(key);
-      const train = createTrain(s, this.corridor, dep, 0.55 + 0.4 * this.rng(), this.rng);
-      const plan = this.schedule(s, day * 86400);
-      train.scheduled = plan.arr;
-      train.scheduledDep = plan.dep;
-      train.publishedStop = plan.published;
-      this.trains.push(train);
-      this.alarms.log(this.t, 'operations', `${train.id} (${s.id}) ready at ${this.corridor.stationById(train.stops[0]).name}, ${train.passengers} passengers`);
+      this.launch(s, dep, 0);
     }
+  }
+
+  /** Put a service's train on the line, departing at `dep`, with its whole timetable shifted by `shift` seconds. */
+  private launch(s: ServiceDef, dep: number, shift: number) {
+    const day = Math.floor((dep - shift) / 86400);
+    const train = createTrain(s, this.corridor, dep, 0.55 + 0.4 * this.rng(), this.rng);
+    const plan = this.schedule(s, day * 86400);
+    train.scheduled = plan.arr.map((x) => x + shift);
+    train.scheduledDep = plan.dep.map((x) => x + shift);
+    train.publishedStop = shift === 0 ? plan.published : plan.published.map(() => false);
+    this.trains.push(train);
+    this.alarms.log(this.t, 'operations', `${train.id} (${s.id}) ready at ${this.corridor.stationById(train.stops[0]).name}, ${train.passengers} passengers${shift !== 0 ? `, special run departing ${fmtHMs(dep)}` : ''}`);
+    return train;
+  }
+
+  /**
+   * Start a service now, outside its timetable: the train departs in `inS` seconds and keeps the
+   * published running times, shifted to the new departure. Not possible while its train set is out.
+   */
+  dispatch(serviceId: string, inS = 60): boolean {
+    const s = SERVICES.find((x) => x.id === serviceId);
+    if (!s) return false;
+    const out = this.trains.find((t) => t.id === s.trainSet);
+    if (out && out.mode !== 'finished') return false;
+    if (out) {
+      this.retiredEnergyKWh += out.energyKWh;
+      this.retiredRegenKWh += out.regenKWh;
+      this.trains = this.trains.filter((t) => t !== out);
+    }
+    const dep = Math.ceil((this.t + inS) / 60) * 60;
+    const nominal = Math.floor(this.t / 86400) * 86400 + hhmmToS(s.departure);
+    this.launch(s, dep, dep - nominal);
+    return true;
   }
 
   step(dt = SIM.stepS) {
@@ -239,6 +270,7 @@ export class Simulation {
 
   command(c: Command) {
     if (c.type === 'services') this.setDisabled(c.disabled);
+    if (c.type === 'dispatch' && !this.dispatch(c.serviceId)) this.alarms.log(this.t, 'operations', `Cannot start ${c.serviceId} now: its train is already out`);
     if (c.type === 'speed-limit' || c.type === 'stop') {
       const t = this.trains.find((x) => x.id === c.trainId);
       if (!t || t.mode === 'finished') return;

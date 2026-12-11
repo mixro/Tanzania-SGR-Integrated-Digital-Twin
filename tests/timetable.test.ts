@@ -110,3 +110,20 @@ describe('Train movement commands', () => {
     expect(Math.abs(t.chainage - ch)).toBeGreaterThan(1000);
   });
 });
+
+describe('Starting a train at any time', () => {
+  test('a service can be started outside its timetable and runs to its destination', () => {
+    const s = new Simulation(2041, 12 * 3600); // EXP-0600 normally leaves at 06:00
+    s.command({ type: 'dispatch', serviceId: 'EXP-0600' });
+    const t = s.trains.find((x) => x.serviceId === 'EXP-0600')!;
+    expect(t).toBeDefined();
+    expect(t.departureS).toBe(12 * 3600 + 60);
+    // published running time kept: 06:00 -> 09:42 becomes 12:01 -> 15:43
+    expect(t.scheduled[t.scheduled.length - 1]).toBe(12 * 3600 + 60 + (9 * 3600 + 42 * 60 - 6 * 3600));
+    s.command({ type: 'dispatch', serviceId: 'EXP-0600' }); // already out: refused
+    expect(s.trains.filter((x) => x.serviceId === 'EXP-0600')).toHaveLength(1);
+    s.run(4.5 * 3600);
+    expect(t.mode).toBe('finished');
+    expect(Math.abs(t.delayS)).toBeLessThan(10 * 60);
+  }, 60_000);
+});
