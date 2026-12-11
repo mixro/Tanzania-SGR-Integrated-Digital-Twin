@@ -84,7 +84,7 @@ function TimetableTable({ snap }: { snap: Snapshot }) {
       </h2>
       <div className="scroll">
         <table className="tt">
-          <thead><tr><th>Run</th><th>Service</th><th>Type</th><th>Route</th><th>Dar es Salaam</th><th>Morogoro</th><th>Dodoma</th><th>State</th></tr></thead>
+          <thead><tr><th>Run</th><th>Service</th><th>Type</th><th>Route</th><th>Dar es Salaam</th><th>Morogoro</th><th>Dodoma</th><th>State</th><th></th></tr></thead>
           <tbody>
             {rows.map((s) => {
               const tr = snap.trains.find((t) => t.serviceId === s.id);
@@ -103,6 +103,9 @@ function TimetableTable({ snap }: { snap: Snapshot }) {
                   <td>{stationName(s.timing[0].station)} → {stationName(last.station)}{s.note ? ' ⓘ' : ''}</td>
                   {cell(s.id, 'DAR')}{cell(s.id, 'MOR')}{cell(s.id, 'DOD')}
                   <td>{state}</td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <button className="small" disabled={!!tr && tr.mode !== 'finished'} title={tr && tr.mode !== 'finished' ? 'This train is already out' : 'Start this train now, outside its timetable'} onClick={() => command({ type: 'dispatch', serviceId: s.id })}>Start now</button>
+                  </td>
                 </tr>
               );
             })}
@@ -110,7 +113,7 @@ function TimetableTable({ snap }: { snap: Snapshot }) {
         </table>
       </div>
       <div className="hint" style={{ marginTop: 6 }}>
-        Times at Dar es Salaam, Morogoro and Dodoma are as published (source: {SOURCES.find((x) => x.id === TIMETABLE_SOURCE_ID)?.title}). Times at the other stations are derived by the engine. Trains pace themselves to these times and wait at stations rather than leave early; crossings on the assumed passing-loop layout can still cost a few minutes. Hover a row marked ⓘ for how an ambiguous entry was read. * = derived. Untick a service to take it out of operation: a train already out is withdrawn at once, and a service switched back on runs from its next departure.
+        Times at Dar es Salaam, Morogoro and Dodoma are as published (source: {SOURCES.find((x) => x.id === TIMETABLE_SOURCE_ID)?.title}). Times at the other stations are derived by the engine. Trains pace themselves to these times and wait at stations rather than leave early; crossings on the assumed passing-loop layout can still cost a few minutes. Hover a row marked ⓘ for how an ambiguous entry was read. * = derived. Untick a service to take it out of operation: a train already out is withdrawn at once, and a service switched back on runs from its next departure. Start now sends a service out a minute from now, at any time of day, keeping its published running times shifted to the new departure.
         Express and ordinary trains are locomotive-hauled in service but are simulated here with the EMU model.
       </div>
     </div>

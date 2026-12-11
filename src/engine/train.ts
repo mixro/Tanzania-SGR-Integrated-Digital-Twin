@@ -80,6 +80,9 @@ export interface TrainState {
   // signalling
   etcs: EtcsState;
   held: boolean; // waiting at an end of authority
+  // driver / dispatcher commands from the user
+  userLimitMs: number | null; // speed limit imposed on this train
+  userStop: boolean; // stop on the line now (or stay at the platform) until resumed
 }
 
 const kN = 1000;
@@ -140,6 +143,8 @@ export function createTrain(service: ServiceDef, corridor: Corridor, departureS:
     pantoChangeoverUntil: 0,
     etcs: { radio: null, radioLostS: 0, rbc: 'RBC-1', eoa: null, osLimitMs: null, osFromCh: null, osToCh: null, mode: 'FS', distToEoa: 0, permittedMs: 0, heldS: 0, intervention: false, srWaitS: 0 },
     held: false,
+    userLimitMs: null,
+    userStop: false,
   };
 }
 
@@ -199,7 +204,7 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
     coolMotor(t, dt);
     // Departure needs a movement authority when signalling is active
     const noAuthority = t.etcs.eoa !== null && (t.etcs.eoa - t.chainage) * t.direction < 50;
-    if (now >= t.dwellUntil && !noAuthority) {
+    if (now >= t.dwellUntil && !noAuthority && !t.userStop) {
       if (t.mode === 'dwell') t.stopIndex += 1;
       else t.stopIndex = 1;
       t.mode = 'running';
@@ -238,6 +243,9 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
     vTarget = Math.min(vTarget, Math.max(PACING.minMs, vNeed * PACING.factor + PACING.marginMs));
   }
   vTarget = Math.min(vTarget, brakingCurve(0, distToStop - 0.5, bPlan));
+  // User commands: a train speed limit, and stop now (service brake to a stand)
+  if (t.userLimitMs !== null) vTarget = Math.min(vTarget, t.userLimitMs);
+  if (t.userStop) vTarget = 0;
   // ETCS: end of authority (5 m short) and on-sight areas
   const e = t.etcs;
   // Aim 5 m short of an EoA on open line; exactly at it when it is the next platform stop
@@ -270,6 +278,8 @@ export function stepTrain(t: TrainState, corridor: Corridor, now: number, dt: nu
   if (aStop >= bPlan * 0.95 || aEoa >= bPlan * 0.95) aDes = -Math.min(Math.max(aStop, aEoa), EMU8.serviceBrakeMs2.value * 1.2);
   else if (aReq >= bPlan * 0.95) aDes = Math.min(aDes, -Math.min(aReq, EMU8.serviceBrakeMs2.value * 1.2));
   if (t.speed > t.lineSpeed) aDes = Math.min(aDes, -0.3);
+  if (t.userStop) aDes = -EMU8.serviceBrakeMs2.value;
+  else if (t.userLimitMs !== null && t.speed > t.userLimitMs + 0.3) aDes = Math.min(aDes, -0.4);
   const fReq = mEff * aDes + fRes + fGrade;
 
   let fTrac = 0;
