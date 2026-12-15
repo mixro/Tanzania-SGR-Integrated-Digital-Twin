@@ -106,7 +106,7 @@ export function App() {
       {isMobile && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
       <aside className="sidenav" id="sidenav" aria-hidden={isMobile && !menuOpen ? true : undefined} inert={isMobile && !menuOpen ? true : undefined}>
         <div className="brand">
-          <span className="logo" aria-hidden="true">SGR</span>
+          <img className="logo" src="/logo.svg" alt="" width={32} height={32} />
           <span className="label">Digital Twin</span>
         </div>
         <nav aria-label="Departments">
@@ -136,6 +136,7 @@ export function App() {
           aria-label={menuShown ? (isMobile ? 'Close menu' : 'Collapse menu') : (isMobile ? 'Open menu' : 'Expand menu')} title={isMobile ? 'Menu' : collapsed ? 'Expand menu' : 'Collapse menu'}>
           <HamburgerIcon />
         </button>
+        <img className="top-logo" src="/logo.svg" alt="" width={36} height={36} />
         <div className="top-title">
           <h1>SGR Digital Twin <span className="page-name">· {TABS.find((t) => t.id === tab)?.name}</span></h1>
           <div className="sub">Integrated Railway Operations &amp; Engineering Simulator · Dar es Salaam – Dodoma corridor</div>

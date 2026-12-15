@@ -34,7 +34,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, 
 .sidenav { position: sticky; top: 0; height: 100vh; flex: 0 0 220px; width: 220px; display: flex; flex-direction: column; gap: 4px; padding: 12px 10px; background: var(--panel); border-right: 1px solid var(--line); transition: width .18s ease, flex-basis .18s ease; overflow: hidden; z-index: 5; }
 .sidenav nav { display: flex; flex-direction: column; gap: 4px; flex: 1; overflow-y: auto; overflow-x: hidden; }
 .sidenav .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 14px; white-space: nowrap; }
-.sidenav .logo { flex: 0 0 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--logo-bg); color: var(--sim); font-weight: 700; font-size: 11px; letter-spacing: .04em; }
+.sidenav .logo { flex: 0 0 32px; width: 32px; height: 32px; display: block; filter: drop-shadow(0 1px 2px var(--shadow)); }
+.top-logo { flex: 0 0 36px; width: 36px; height: 36px; display: block; filter: drop-shadow(0 1px 3px var(--shadow)); }
+/* The side menu already shows the logo when it is expanded on desktop, so the top bar shows it only otherwise. */
+.shell:not(.collapsed):not(.mobile) .top-logo { display: none; }
 .sidenav .brand .label { font-weight: 600; }
 .navitem { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid transparent; background: transparent; color: var(--quiet); text-align: left; white-space: nowrap; }
 .navitem svg { flex: 0 0 20px; }
@@ -100,7 +103,7 @@ tr.sel td { background: var(--row-sel); }
 footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--quiet); border-top: 1px solid var(--line); padding-top: 12px; }
 svg text { font-family: Inter, sans-serif; }
 .maplibregl-popup-content { background: var(--panel); color: var(--ink); }
-@media (max-width: 640px) { .map { height: 340px; } .app { padding: 12px; } .topbar { margin: -12px -12px 0; padding-left: 12px; padding-right: 12px; } }
+@media (max-width: 640px) { .map { height: 340px; } .app { padding: 12px; } .topbar { margin: -12px -12px 0; padding-left: 12px; padding-right: 12px; } .top-logo { flex-basis: 30px; width: 30px; height: 30px; } }
 .tt td.pub { color: var(--ink); } .tt td.der { color: var(--quiet); font-style: italic; } .tt tr.done td { opacity: .55; } .tt tr.done td:first-child { opacity: 1; }
 .tt input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sim); cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
