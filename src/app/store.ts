@@ -2,13 +2,29 @@ import { create } from 'zustand';
 import type { Command, Snapshot } from '../engine/sim';
 import type { ToWorker } from './worker';
 
-export type Tab = 'overview' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'signalling' | 'energy' | 'sources';
+export type Tab = 'overview' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'signalling' | 'energy' | 'lab' | 'sources';
+
+/** One sample of the scenario impact trace kept for the Scenarios Lab. */
+export interface LabSample { t: number; minKV: number | null; avgDelayMin: number; netMW: number; alarms: number }
+
+/** The current scenario run: what was loaded, when, and the state of the line at that moment. */
+export interface LabRun {
+  scenario: string;
+  startT: number;
+  startNetKWh: number;
+  startInterventions: number;
+  startAvgDelayMin: number;
+  lowestKV: number | null;
+  maxDelayMin: number;
+  samples: LabSample[];
+}
 
 interface AppState {
   snap: Snapshot | null;
   speed: number;
   paused: boolean;
   tab: Tab;
+  labRun: LabRun | null;
   selectedTrain: string | null;
   follow: boolean;
   setTab: (t: Tab) => void;
@@ -42,6 +58,7 @@ export const useApp = create<AppState>((set, get) => ({
   speed: 10,
   paused: false,
   tab: 'overview',
+  labRun: null,
   selectedTrain: null,
   follow: false,
   setTab: (tab) => set({ tab }),
@@ -73,8 +90,40 @@ worker.onmessage = (e: MessageEvent<Snapshot>) => {
     const first = snap.trains.find((t) => t.mode === 'running') ?? snap.trains[0];
     patch.selectedTrain = first ? first.id : null;
   }
+  patch.labRun = trackRun(useApp.getState().labRun, snap);
   useApp.setState(patch);
 };
+
+const LAB_SAMPLE_S = 30;
+const LAB_MAX_SAMPLES = 720; // 6 h of sim time at one sample every 30 s
+
+function sample(snap: Snapshot): LabSample {
+  const live = snap.trains.filter((t) => t.mode !== 'finished' && t.mode !== 'waiting');
+  const avgDelayMin = live.length ? live.reduce((s, t) => s + Math.max(0, t.delayS), 0) / live.length / 60 : 0;
+  return { t: snap.t, minKV: snap.totals.minPantographKV, avgDelayMin, netMW: snap.totals.netLoadMW, alarms: snap.alarms.filter((a) => a.state !== 'cleared').length };
+}
+
+/** A new run starts whenever the scenario changes or the simulation is reset (time goes backwards). */
+function trackRun(run: LabRun | null, snap: Snapshot): LabRun {
+  const s = sample(snap);
+  if (!run || run.scenario !== snap.scenario || snap.t < run.startT || (run.samples.length && snap.t < run.samples[run.samples.length - 1].t)) {
+    return {
+      scenario: snap.scenario,
+      startT: snap.t,
+      startNetKWh: snap.totals.tractionImportKWh - snap.totals.exportKWh,
+      startInterventions: snap.signalling.interventions,
+      startAvgDelayMin: s.avgDelayMin,
+      lowestKV: s.minKV,
+      maxDelayMin: s.avgDelayMin,
+      samples: [s],
+    };
+  }
+  const last = run.samples[run.samples.length - 1];
+  const lowestKV = s.minKV === null ? run.lowestKV : run.lowestKV === null ? s.minKV : Math.min(run.lowestKV, s.minKV);
+  const maxDelayMin = Math.max(run.maxDelayMin, s.avgDelayMin);
+  if (snap.t - last.t < LAB_SAMPLE_S) return lowestKV === run.lowestKV && maxDelayMin === run.maxDelayMin ? run : { ...run, lowestKV, maxDelayMin };
+  return { ...run, lowestKV, maxDelayMin, samples: [...run.samples, s].slice(-LAB_MAX_SAMPLES) };
+}
 
 export const fmtTime = (s: number) => {
   const d = Math.floor(s / 86400);

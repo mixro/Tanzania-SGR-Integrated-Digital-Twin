@@ -116,3 +116,29 @@ button:disabled { opacity: .45; cursor: default; }
   .bn-more[aria-expanded='true'] { color: var(--sim); }
 }
 @media (prefers-reduced-motion: reduce) { .sidenav, .scrim { transition: none !important; } }
+
+/* ---------- Scenarios Lab ---------- */
+.lab-intro { color: var(--quiet); font-size: 12.5px; line-height: 1.6; }
+.lab-group + .lab-group { margin-top: 14px; }
+.lab-group h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--quiet); text-transform: uppercase; letter-spacing: .06em; }
+.lab-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.lab-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.lab-card.on { border-color: var(--sim); box-shadow: inset 3px 0 0 var(--sim); }
+.lab-card p { margin: 0; font-size: 12.5px; line-height: 1.45; flex: 1; }
+.lab-card-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13.5px; }
+.lab-badge { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; color: var(--sim); border: 1px solid var(--sim); }
+.lab-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.traces { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+.trace svg { width: 100%; height: 64px; display: block; }
+.trace-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11.5px; color: var(--quiet); margin-bottom: 4px; }
+.lab-bench { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.lab-bench fieldset { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lab-bench legend { padding: 0 6px; font-size: 12.5px; font-weight: 600; }
+.lab-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.lab-field { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--quiet); min-width: 0; }
+.lab-field select { min-height: 30px; font-size: 12.5px; max-width: 100%; }
+.lab-devs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lab-devs li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: var(--panel2); font-size: 12.5px; }
+.lab-devs .grow-text { flex: 1; min-width: 0; }
+.lab-dept { font-size: 10.5px; color: var(--asm); border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+@media (max-width: 768px) { .traces { grid-template-columns: minmax(0, 1fr); } .lab-cards { grid-template-columns: minmax(0, 1fr); } }

@@ -8,6 +8,7 @@ import { OneLine } from './views/OneLine';
 import { AlarmsPanel, EnergyPanel, EventsPanel, Kpis, TrainPanel } from './views/Panels';
 import { ElectricalView, EnergyView, MechanicalView, OperationsView, SourcesView } from './views/Departments';
 import { SignallingView } from './views/Ctc';
+import { ScenarioLab } from './views/ScenarioLab';
 
 // Three.js is only loaded when the 3D train view is opened
 const TrainTwin = lazy(() => import('./views/train3d/TrainTwin'));
@@ -20,6 +21,7 @@ const TABS: { id: Tab; name: string; short: string }[] = [
   { id: 'mechanical', name: 'Mechanical', short: 'Mechanical' },
   { id: 'signalling', name: 'Signalling & CTC', short: 'Signalling' },
   { id: 'energy', name: 'Energy', short: 'Energy' },
+  { id: 'lab', name: 'Scenarios Lab', short: 'Lab' },
   { id: 'sources', name: 'Sources and parameters', short: 'Sources' },
 ];
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -165,6 +167,7 @@ export function App() {
           {tab === 'mechanical' && <div className="row"><div className="grow"><MechanicalView snap={snap} /></div><div className="side"><TrainPanel snap={snap} /></div></div>}
           {tab === 'signalling' && <><SignallingView snap={snap} /><section className="panel"><h2>Network map</h2><MapView height={360} /></section></>}
           {tab === 'energy' && <EnergyView snap={snap} />}
+          {tab === 'lab' && <ScenarioLab snap={snap} />}
           {tab === 'sources' && <SourcesView />}
         </>
       )}
