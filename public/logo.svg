@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SGR Digital Twin">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2fd8c4"/>
+      <stop offset=".55" stop-color="#0f8f94"/>
+      <stop offset="1" stop-color="#0a3f55"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx=".3" cy=".08" r=".75">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d7e4ea"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b5466"/>
+      <stop offset="1" stop-color="#0a2530"/>
+    </linearGradient>
+    <linearGradient id="rail" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".2"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#032630" flood-opacity=".45"/>
+    </filter>
+    <clipPath id="bodyClip">
+      <path d="M198 148H314C342 148 356 168 358 194L368 338C370 364 354 382 328 382H184C158 382 142 364 144 338L154 194C156 168 170 148 198 148Z"/>
+    </clipPath>
+  </defs>
+  <!-- App-icon tile -->
+  <rect width="512" height="512" rx="114" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="114" fill="url(#sheen)"/>
+  <!-- Overhead line and pantograph -->
+  <path d="M96 92H416" stroke="#fff" stroke-opacity=".55" stroke-width="8" stroke-linecap="round"/>
+  <path d="M222 148L256 106L290 148" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M226 99H286" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+  <!-- Track -->
+  <path d="M210 398L150 472M302 398L362 472" stroke="url(#rail)" stroke-width="12" stroke-linecap="round"/>
+  <path d="M196 418H316M176 446H336" stroke="#fff" stroke-opacity=".35" stroke-width="8" stroke-linecap="round"/>
+  <!-- Electric train, front view -->
+  <g filter="url(#shadow)">
+    <path d="M198 148H314C342 148 356 168 358 194L368 338C370 364 354 382 328 382H184C158 382 142 364 144 338L154 194C156 168 170 148 198 148Z" fill="url(#body)"/>
+  </g>
+  <g clip-path="url(#bodyClip)">
+    <rect x="130" y="290" width="252" height="12" fill="#f2b84b"/>
+    <rect x="130" y="302" width="252" height="6" fill="#0f8f94"/>
+  </g>
+  <path d="M188 180H324C337 180 345 189 344 202L340 250C339 261 331 268 320 268H192C181 268 173 261 172 250L168 202C167 189 175 180 188 180Z" fill="url(#glass)"/>
+  <path d="M184 196C186 189 190 187 198 187H262L232 262H192C185 262 181 257 180 250Z" fill="#fff" fill-opacity=".14"/>
+  <rect x="180" y="324" width="44" height="18" rx="9" fill="#fff5cf"/>
+  <rect x="288" y="324" width="44" height="18" rx="9" fill="#fff5cf"/>
+  <rect x="236" y="330" width="40" height="8" rx="4" fill="#9fb3bc"/>
+</svg>
