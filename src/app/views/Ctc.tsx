@@ -15,11 +15,11 @@ const Y_RADIO = 178;
 const Y_FIBRE = 222;
 
 const BLOCK_FILL: Record<string, string> = {
-  free: '#1f3a36',
-  reserved: '#2fa36b',
-  occupied: '#e0564a',
-  failed: '#d9468f',
-  sweep: '#f2b84b',
+  free: 'var(--ctc-free)',
+  reserved: 'var(--ctc-reserved)',
+  occupied: 'var(--ctc-occupied)',
+  failed: 'var(--ctc-failed)',
+  sweep: 'var(--warn)',
 };
 
 const MODE_TEXT: Record<string, string> = {
@@ -66,21 +66,21 @@ export function SignallingView({ snap }: { snap: Snapshot }) {
             const a = i === 0 ? 0 : morCh, b = i === 0 ? morCh : L;
             return (
               <g key={r.id}>
-                <rect x={x(a)} y={4} width={x(b) - x(a)} height={14} fill={i ? '#1b2a38' : '#1a3030'} rx={3} />
-                <text x={(x(a) + x(b)) / 2} y={15} fontSize={10} fill="#a7b4bc" textAnchor="middle">{r.id} · {r.name}</text>
+                <rect x={x(a)} y={4} width={x(b) - x(a)} height={14} fill={i ? 'var(--ctc-band2)' : 'var(--ctc-band1)'} rx={3} />
+                <text x={(x(a) + x(b)) / 2} y={15} fontSize={10} fill="var(--quiet)" textAnchor="middle">{r.id} · {r.name}</text>
               </g>
             );
           })}
           {/* Direction locks */}
           {sig.sections.map((s) => s.lock !== 0 && (
-            <text key={s.id} x={(x(s.fromCh) + x(s.toCh)) / 2} y={Y_LINE - 26} fontSize={12} fill="#7fd1a6" textAnchor="middle" className="mono">
+            <text key={s.id} x={(x(s.fromCh) + x(s.toCh)) / 2} y={Y_LINE - 26} fontSize={12} fill="var(--ctc-green)" textAnchor="middle" className="mono">
               {s.lock === 1 ? `${s.id} ▶` : `◀ ${s.id}`}
             </text>
           ))}
           {/* Blocks */}
           {sig.blocks.map((b) => (
             <rect key={b.id} x={x(b.fromCh) + 0.6} y={Y_LINE - 4} width={Math.max(0.8, x(b.toCh) - x(b.fromCh) - 1.2)} height={8}
-              fill={blockFill(b)} stroke={b.id === blockSel ? '#ffffff' : 'none'} strokeWidth={1}
+              fill={blockFill(b)} stroke={b.id === blockSel ? 'var(--ctc-sel)' : 'none'} strokeWidth={1}
               style={{ cursor: 'pointer' }} onClick={() => setBlockSel(b.id)}>
               <title>{`${b.id}: ${b.state}${b.reservedBy ? `, in MA of ${b.reservedBy}` : ''}${b.occupiedBy.length ? `, occupied by ${b.occupiedBy.join(', ')}` : ''}`}</title>
             </rect>
@@ -91,38 +91,38 @@ export function SignallingView({ snap }: { snap: Snapshot }) {
             const loop = i > 0 && i < stations.length - 1;
             return (
               <g key={s.id}>
-                {loop && <path d={`M ${sx - 9} ${Y_LINE} L ${sx - 5} ${Y_LOOP} L ${sx + 5} ${Y_LOOP} L ${sx + 9} ${Y_LINE}`} fill="none" stroke="#8fa3ad" strokeWidth={1.4} />}
-                <line x1={sx} x2={sx} y1={Y_LINE + 6} y2={Y_LINE + 12} stroke="#e6edf0" />
-                <text x={sx} y={Y_LINE + 22} fontSize={10} fill={s.indication ? '#d4dde2' : '#6b7780'} textAnchor="start" transform={`rotate(30 ${sx} ${Y_LINE + 22})`}>
+                {loop && <path d={`M ${sx - 9} ${Y_LINE} L ${sx - 5} ${Y_LOOP} L ${sx + 5} ${Y_LOOP} L ${sx + 9} ${Y_LINE}`} fill="none" stroke="var(--ctc-loop)" strokeWidth={1.4} />}
+                <line x1={sx} x2={sx} y1={Y_LINE + 6} y2={Y_LINE + 12} stroke="var(--ink)" />
+                <text x={sx} y={Y_LINE + 22} fontSize={10} fill={s.indication ? 'var(--ctc-label)' : 'var(--svg-off)'} textAnchor="start" transform={`rotate(30 ${sx} ${Y_LINE + 22})`}>
                   {s.name}{s.id === CTC_STATION ? ' (CTC)' : ''}{s.indication ? '' : ' · no indication'}
                 </text>
-                {!s.indication && <circle cx={sx} cy={Y_LOOP - 8} r={5} fill="none" stroke="#d9468f" strokeDasharray="2 2" />}
+                {!s.indication && <circle cx={sx} cy={Y_LOOP - 8} r={5} fill="none" stroke="var(--ctc-failed)" strokeDasharray="2 2" />}
               </g>
             );
           })}
           {/* Movement authorities and trains */}
           {live.map((t) => <TrainGlyph key={t.id} t={t} x={x} stations={stations} sel={t.id === selected} onClick={() => select(t.id)} />)}
           {/* GSM-R */}
-          <text x={X0 - 50} y={Y_RADIO + 4} fontSize={10} fill="#a7b4bc">GSM-R</text>
+          <text x={X0 - 50} y={Y_RADIO + 4} fontSize={10} fill="var(--quiet)">GSM-R</text>
           {sig.bts.map((b) => {
             const r = (SIGNALLING.btsRangeM.value / L) * XW;
             return (
               <g key={b.id} style={{ cursor: 'pointer' }} onClick={() => command({ type: 'bts', btsId: b.id, up: !b.up })}>
-                {b.up && <rect x={x(b.chainage) - r} y={Y_RADIO - 2} width={2 * r} height={4} fill="#2b5f7a" opacity={0.5} />}
-                <circle cx={x(b.chainage)} cy={Y_RADIO} r={b.connected.length ? 3.4 : 2.4} fill={b.up ? (b.connected.length ? '#6cc4f0' : '#3f86a8') : '#e0564a'} />
+                {b.up && <rect x={x(b.chainage) - r} y={Y_RADIO - 2} width={2 * r} height={4} fill="var(--radio-cov)" opacity={0.5} />}
+                <circle cx={x(b.chainage)} cy={Y_RADIO} r={b.connected.length ? 3.4 : 2.4} fill={b.up ? (b.connected.length ? 'var(--radio-on)' : 'var(--radio-idle)') : 'var(--ctc-occupied)'} />
                 <title>{`${b.id} at km ${(b.chainage / 1000).toFixed(1)}: ${b.up ? 'in service' : 'OUT OF SERVICE'}${b.connected.length ? `, serving ${b.connected.join(', ')}` : ''}. Click to toggle.`}</title>
               </g>
             );
           })}
           {/* Fibre */}
-          <text x={X0 - 50} y={Y_FIBRE + 4} fontSize={10} fill="#a7b4bc">Fibre</text>
+          <text x={X0 - 50} y={Y_FIBRE + 4} fontSize={10} fill="var(--quiet)">Fibre</text>
           {sig.fibre.map((f, i) => {
             const a = x(stations[i].ch), b = x(stations[i + 1].ch);
             return (
               <g key={f.id} style={{ cursor: 'pointer' }} onClick={() => command({ type: 'fibre', linkId: f.id, ok: !f.ok })}>
                 <rect x={a} y={Y_FIBRE - 6} width={b - a} height={12} fill="transparent" />
-                <line x1={a + 2} x2={b - 2} y1={Y_FIBRE} y2={Y_FIBRE} stroke={f.ok ? '#9a7fe0' : '#e0564a'} strokeWidth={2} strokeDasharray={f.ok ? undefined : '4 3'} />
-                {!f.ok && <text x={(a + b) / 2} y={Y_FIBRE + 4} fontSize={12} fill="#e0564a" textAnchor="middle">✕</text>}
+                <line x1={a + 2} x2={b - 2} y1={Y_FIBRE} y2={Y_FIBRE} stroke={f.ok ? 'var(--fibre)' : 'var(--ctc-occupied)'} strokeWidth={2} strokeDasharray={f.ok ? undefined : '4 3'} />
+                {!f.ok && <text x={(a + b) / 2} y={Y_FIBRE + 4} fontSize={12} fill="var(--ctc-occupied)" textAnchor="middle">✕</text>}
                 <title>{`${f.id} ${f.fromStation} – ${f.toStation}: ${f.ok ? 'OK' : 'CUT'}. Click to toggle.`}</title>
               </g>
             );
@@ -160,7 +160,7 @@ export function SignallingView({ snap }: { snap: Snapshot }) {
                     <tr key={t.id} className={t.id === selected ? 'sel' : ''} onClick={() => select(t.id)} style={{ cursor: 'pointer' }}>
                       <td className="mono">{t.id}</td>
                       <td className="mono">{t.etcs.rbc}</td>
-                      <td className="mono" style={{ color: t.etcs.radio ? undefined : '#e0564a' }}>{t.etcs.radio ?? `lost ${Math.round(t.etcs.radioLostS)} s`}</td>
+                      <td className="mono" style={{ color: t.etcs.radio ? undefined : 'var(--ctc-occupied)' }}>{t.etcs.radio ?? `lost ${Math.round(t.etcs.radioLostS)} s`}</td>
                       <td title={MODE_TEXT[t.etcs.mode]}>{t.etcs.mode}{t.etcs.intervention ? ' · BRAKE' : ''}</td>
                       <td><Value v={t.etcs.distToEoa / 1000} unit="km" p="SIMULATED" digits={1} /></td>
                       <td><Value v={t.etcs.permittedMs * 3.6} unit="km/h" p="SIMULATED" digits={0} /></td>
@@ -191,7 +191,7 @@ function TrainGlyph({ t, x, stations, sel, onClick }: { t: TrainView; x: (ch: nu
   const inLoop = t.speed < 0.3 && stations.some((s, i) => i > 0 && i < stations.length - 1 && Math.abs(s.ch - t.chainage) < 300);
   const y = inLoop ? Y_LOOP : Y_LINE;
   const eoa = t.etcs.eoa;
-  const col = t.etcs.radio === null ? '#e0564a' : t.etcs.mode === 'OS' || t.etcs.mode === 'SR' ? '#f2b84b' : '#7fd1a6';
+  const col = t.etcs.radio === null ? 'var(--ctc-occupied)' : t.etcs.mode === 'OS' || t.etcs.mode === 'SR' ? 'var(--warn)' : 'var(--ctc-green)';
   const d = t.direction;
   return (
     <g style={{ cursor: 'pointer' }} onClick={onClick}>
@@ -201,8 +201,8 @@ function TrainGlyph({ t, x, stations, sel, onClick }: { t: TrainView; x: (ch: nu
           <line x1={x(eoa)} x2={x(eoa)} y1={Y_LINE + (d === 1 ? -14 : 6)} y2={Y_LINE + (d === 1 ? -6 : 14)} stroke={col} strokeWidth={2} />
         </g>
       )}
-      <path d={`M ${tx} ${y} l ${-d * 9} -6 l 0 12 z`} fill={sel ? '#ffffff' : t.held ? '#f2b84b' : '#e6edf0'} stroke="#0b1418" strokeWidth={0.8} />
-      <text x={tx} y={y + (d === 1 ? -9 : 20)} fontSize={9.5} fill="#e6edf0" textAnchor="middle" className="mono">{t.id.replace('-', '')}</text>
+      <path d={`M ${tx} ${y} l ${-d * 9} -6 l 0 12 z`} fill={sel ? 'var(--ctc-sel)' : t.held ? 'var(--warn)' : 'var(--ink)'} stroke="var(--ctc-stroke)" strokeWidth={0.8} />
+      <text x={tx} y={y + (d === 1 ? -9 : 20)} fontSize={9.5} fill="var(--ink)" textAnchor="middle" className="mono">{t.id.replace('-', '')}</text>
       <title>{`${t.id} ${t.serviceId}: ${(t.speed * 3.6).toFixed(0)} km/h, ETCS ${t.etcs.mode}, MA ${(t.etcs.distToEoa / 1000).toFixed(1)} km${t.held ? ', waiting' : ''}`}</title>
     </g>
   );
