@@ -131,30 +131,28 @@ export function App() {
         )}
       </aside>
     <div className="app">
-      <header className="top">
+      <header className="top topbar">
+        <button className="iconbtn menu" onClick={toggleMenu} aria-controls="sidenav" aria-expanded={menuShown}
+          aria-label={menuShown ? (isMobile ? 'Close menu' : 'Collapse menu') : (isMobile ? 'Open menu' : 'Expand menu')} title={isMobile ? 'Menu' : collapsed ? 'Expand menu' : 'Collapse menu'}>
+          <HamburgerIcon />
+        </button>
         <div className="top-title">
-          <button className="iconbtn menu" onClick={toggleMenu} aria-controls="sidenav" aria-expanded={menuShown}
-            aria-label={menuShown ? (isMobile ? 'Close menu' : 'Collapse menu') : (isMobile ? 'Open menu' : 'Expand menu')} title={isMobile ? 'Menu' : collapsed ? 'Expand menu' : 'Collapse menu'}>
-            <HamburgerIcon />
-          </button>
-          <div>
-            <h1>SGR Digital Twin</h1>
-            <div className="sub">Integrated Railway Operations &amp; Engineering Simulator · Dar es Salaam – Dodoma corridor</div>
-          </div>
+          <h1>SGR Digital Twin <span className="page-name">· {TABS.find((t) => t.id === tab)?.name}</span></h1>
+          <div className="sub">Integrated Railway Operations &amp; Engineering Simulator · Dar es Salaam – Dodoma corridor</div>
         </div>
-        <div className="controls">
-          <span className="mono" style={{ color: 'var(--quiet)' }} aria-live="off">Sim time <span style={{ color: 'var(--ink)' }}>{snap ? fmtTime(snap.t) : '--:--:--'}</span></span>
-          <button onClick={togglePause} aria-pressed={paused}>{paused ? 'Resume' : 'Pause'}</button>
-          {SPEEDS.map((s) => <button key={s} className={speed === s ? 'on' : ''} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}x</button>)}
-          <select aria-label="Scenario" value={snap?.scenario ?? 'normal'} onChange={(e) => command({ type: 'scenario', id: e.target.value as ScenarioId })}>
-            {SCENARIOS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-          <button onClick={reset}>Reset</button>
-          <button className="iconbtn theme" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
-            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-          </button>
-        </div>
+        <button className="iconbtn theme" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
+          {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+        </button>
       </header>
+      <div className="controls simbar" role="toolbar" aria-label="Simulation controls">
+        <span className="mono" style={{ color: 'var(--quiet)' }} aria-live="off">Sim time <span style={{ color: 'var(--ink)' }}>{snap ? fmtTime(snap.t) : '--:--:--'}</span></span>
+        <button onClick={togglePause} aria-pressed={paused}>{paused ? 'Resume' : 'Pause'}</button>
+        {SPEEDS.map((s) => <button key={s} className={speed === s ? 'on' : ''} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}x</button>)}
+        <select aria-label="Scenario" value={snap?.scenario ?? 'normal'} onChange={(e) => command({ type: 'scenario', id: e.target.value as ScenarioId })}>
+          {SCENARIOS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <button onClick={reset}>Reset</button>
+      </div>
 
       {!snap ? <div className="panel">Starting simulation…</div> : (
         <>
