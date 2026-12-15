@@ -19,3 +19,11 @@ export const TAB_ICONS: Record<Tab, ReactNode> = {
 export const MenuIcon = ({ collapsed }: { collapsed: boolean }) => (
   <Svg>{collapsed ? <path d="M9 6l6 6-6 6" /> : <path d="M15 6l-6 6 6 6" />}</Svg>
 );
+
+export const MoreIcon = () => (
+  <Svg><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></Svg>
+);
+
+export const CloseIcon = () => (
+  <Svg><path d="M6 6l12 12M18 6 6 18" /></Svg>
+);
