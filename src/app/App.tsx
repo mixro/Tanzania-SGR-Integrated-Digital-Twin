@@ -116,6 +116,10 @@ export function App() {
             </button>
           ))}
         </nav>
+        <button className="navitem toggle theme-item" onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={iconOnly ? (theme === 'dark' ? 'Light theme' : 'Dark theme') : undefined}>
+          {theme === 'dark' ? <SunIcon /> : <MoonIcon />}<span className="label">{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
+        </button>
         {isMobile ? (
           <button className="navitem toggle" onClick={() => setMenuOpen(false)} aria-label="Close menu">
             <CloseIcon /><span className="label">Close</span>

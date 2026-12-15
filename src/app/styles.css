@@ -42,6 +42,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, 
 .navitem[aria-current='page'] { background: var(--nav-current); color: var(--ink); border-color: var(--sim); }
 .navitem[aria-current='page'] svg { color: var(--sim); }
 .navitem.toggle { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
+.navitem.theme-item + .navitem.toggle { margin-top: 0; border-top-color: transparent; }
 .shell.collapsed .sidenav { flex-basis: 60px; width: 60px; }
 .shell.collapsed .sidenav .label { display: none; }
 .shell.collapsed .navitem { justify-content: center; padding: 0; }
