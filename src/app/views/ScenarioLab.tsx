@@ -76,8 +76,8 @@ function Trace({ samples, pick, label, unit, digits = 1, color = 'var(--sim)' }:
     <div className="trace">
       <div className="trace-head"><span>{label}</span><Value v={last} unit={unit} p="SIMULATED" digits={digits} /></div>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${label} over the current run`}>
-        <rect x="0" y="0" width={W} height={H} rx="6" fill="#10191e" />
-        {path ? <path d={path} fill="none" stroke={color} strokeWidth="1.8" vectorEffect="non-scaling-stroke" /> : <text x={W / 2} y={H / 2 + 4} fontSize="11" fill="#a7b4bc" textAnchor="middle">Collecting… (one sample every 30 s of sim time)</text>}
+        <rect x="0" y="0" width={W} height={H} rx="6" fill="var(--map-bg)" />
+        {path ? <path d={path} fill="none" stroke={color} strokeWidth="1.8" vectorEffect="non-scaling-stroke" /> : <text x={W / 2} y={H / 2 + 4} fontSize="11" fill="var(--quiet)" textAnchor="middle">Collecting… (one sample every 30 s of sim time)</text>}
       </svg>
     </div>
   );

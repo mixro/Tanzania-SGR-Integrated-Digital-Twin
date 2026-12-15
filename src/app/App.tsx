@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SCENARIOS, type ScenarioId } from '../engine/sim';
 import { fmtTime, useApp, type Tab } from './store';
 import { Tag } from './ui/Value';
-import { CloseIcon, MenuIcon, MoreIcon, TAB_ICONS } from './ui/Icons';
+import { CloseIcon, HamburgerIcon, MenuIcon, MoonIcon, MoreIcon, SunIcon, TAB_ICONS } from './ui/Icons';
+import { useTheme } from './theme';
 import { MapView } from './views/MapView';
 import { OneLine } from './views/OneLine';
 import { AlarmsPanel, EnergyPanel, EventsPanel, Kpis, TrainPanel } from './views/Panels';
@@ -78,6 +79,11 @@ export function App() {
   const [collapsed, setCollapsed] = useCollapsed();
   const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
+  const theme = useTheme((s) => s.theme);
+  const toggleTheme = useTheme((s) => s.toggle);
+  // Top-bar menu button: collapse/expand on desktop, open/close the drawer on phones
+  const menuShown = isMobile ? menuOpen : !collapsed;
+  const toggleMenu = () => (isMobile ? setMenuOpen((o) => !o) : setCollapsed(!collapsed));
   // On phones the side menu is a drawer: always full width with labels, opened from the bottom bar
   const iconOnly = collapsed && !isMobile;
 
@@ -122,9 +128,15 @@ export function App() {
       </aside>
     <div className="app">
       <header className="top">
-        <div>
-          <h1>SGR Digital Twin</h1>
-          <div className="sub">Integrated Railway Operations &amp; Engineering Simulator · Dar es Salaam – Dodoma corridor</div>
+        <div className="top-title">
+          <button className="iconbtn menu" onClick={toggleMenu} aria-controls="sidenav" aria-expanded={menuShown}
+            aria-label={menuShown ? (isMobile ? 'Close menu' : 'Collapse menu') : (isMobile ? 'Open menu' : 'Expand menu')} title={isMobile ? 'Menu' : collapsed ? 'Expand menu' : 'Collapse menu'}>
+            <HamburgerIcon />
+          </button>
+          <div>
+            <h1>SGR Digital Twin</h1>
+            <div className="sub">Integrated Railway Operations &amp; Engineering Simulator · Dar es Salaam – Dodoma corridor</div>
+          </div>
         </div>
         <div className="controls">
           <span className="mono" style={{ color: 'var(--quiet)' }} aria-live="off">Sim time <span style={{ color: 'var(--ink)' }}>{snap ? fmtTime(snap.t) : '--:--:--'}</span></span>
@@ -134,6 +146,9 @@ export function App() {
             {SCENARIOS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <button onClick={reset}>Reset</button>
+          <button className="iconbtn theme" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
+            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+          </button>
         </div>
       </header>
 

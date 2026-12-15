@@ -6,6 +6,7 @@ import { EMU8 } from '../../../data/params';
 import type { Snapshot, TrainView } from '../../../engine/sim';
 import { wheelRpm } from '../../../engine/mechanical';
 import { useApp } from '../../store';
+import { SCENE_COLORS, useTheme } from '../../theme';
 import { Row, Tag, Value } from '../../ui/Value';
 import { carOffsets, Track, TrainModel, type Selection } from './TrainModel';
 
@@ -94,7 +95,7 @@ function Occupancy({ t, onPick }: { t: TrainView; onPick: (car: number) => void 
           return (
             <button key={c.index} onClick={() => onPick(c.index)} title={`Car ${c.index}: ${cs.passengers}/${c.seats} ${c.travelClass}`}
               aria-label={`Car ${c.index}, ${Math.round(pct * 100)}% occupied`} style={{ padding: 4, minHeight: 60, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', position: 'relative', overflow: 'hidden', borderColor: hot ? 'var(--high)' : undefined }}>
-              <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${pct * 100}%`, background: 'rgba(61,214,198,.28)' }} />
+              <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${pct * 100}%`, background: 'color-mix(in srgb, var(--sim) 28%, transparent)' }} />
               <span style={{ position: 'relative', fontSize: 11, color: 'var(--quiet)' }}>{c.index}{c.travelClass === 'Business' ? 'B' : ''}</span>
               <span className="mono" style={{ position: 'relative', fontSize: 12 }}>{Math.round(pct * 100)}%</span>
             </button>
@@ -108,6 +109,7 @@ function Occupancy({ t, onPick }: { t: TrainView; onPick: (car: number) => void 
 export default function TrainTwin({ snap }: { snap: Snapshot }) {
   const selected = useApp((s) => s.selectedTrain);
   const select = useApp((s) => s.select);
+  const theme = useTheme((s) => s.theme);
   const t = snap.trains.find((x) => x.id === selected);
   const [inspect, setInspect] = useState(false);
   const [sel, setSel] = useState<Selection | null>(null);
@@ -153,10 +155,10 @@ export default function TrainTwin({ snap }: { snap: Snapshot }) {
           <button className="small" onClick={() => focusCar(null)}>Whole train</button>
           {EMU8_CONSIST.map((c) => <button key={c.index} className="small" onClick={() => focusCar(c.index)}>Car {c.index}</button>)}
         </div>
-        <div style={{ height: 460, borderRadius: 8, overflow: 'hidden', background: '#0b1013' }}>
+        <div style={{ height: 460, borderRadius: 8, overflow: 'hidden', background: SCENE_COLORS[theme].bg }}>
           <Canvas camera={{ position: [...VIEWS.whole.pos], fov: 40, near: 0.1, far: 2000 }} dpr={[1, 2]} onPointerMissed={() => setSel(null)}>
-            <color attach="background" args={['#0b1013']} />
-            <hemisphereLight args={['#dfe9ef', '#2a2a26', 0.8]} />
+            <color attach="background" args={[SCENE_COLORS[theme].bg]} />
+            <hemisphereLight args={[SCENE_COLORS[theme].sky, SCENE_COLORS[theme].ground, 0.8]} />
             <directionalLight position={[40, 60, 30]} intensity={1.6} />
             <directionalLight position={[-50, 30, -40]} intensity={0.5} />
             <TrainModel train={t} inspect={inspect} sel={sel} onPick={setSel} />
