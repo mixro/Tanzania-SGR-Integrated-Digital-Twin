@@ -228,6 +228,11 @@ body, .panel, button, select { transition: background-color .2s ease, border-col
 .steps p { margin: 6px 4px 6px 12px; font-size: 13.5px; line-height: 1.5; }
 @media (max-width: 640px) { .hud { padding: 6px 9px; font-size: 11.5px; } .hud-bl b { font-size: 16px; } .hud-tl span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } }
 
+/* ---------- Live map ---------- */
+.trainlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.trainlist button { width: 100%; height: auto; padding: 8px 12px; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+.trainlist small { color: var(--quiet); font-size: 12px; grid-column: 1 / -1; }
+
 /* ---------- Learn and guided experiments ---------- */
 .learn { display: flex; flex-direction: column; gap: 14px; }
 .learn-intro p { margin: 0 0 14px; max-width: 75ch; font-size: 15px; line-height: 1.6; }

@@ -79,6 +79,7 @@ The side menu is grouped into Control centre, 3D twin, Departments, **Learn** an
 | Learn | Six short lessons with a quick check each, links into the 3D views and experiments, and a glossary |
 | Simulation Lab | Seven guided experiments that tick each step off when the simulation shows it, then the free scenario library and fault workbench |
 | Railway 3D | Follow a simulated train past stations, substations, radio sites and signalling blocks, with power, return current, radio and authority drawn |
+| Live map | Watch every train move on the map of Tanzania, with signalling blocks, substations and dead line from the same simulation |
 | Department pages | Labelled 3D equipment with a guided tour and a "Take apart" control |
 
 Lessons live in `src/data/lessons.ts` and experiments in `src/data/experiments.ts`. `tests/experiments.test.ts` runs every

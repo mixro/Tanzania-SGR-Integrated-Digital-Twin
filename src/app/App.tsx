@@ -6,6 +6,7 @@ import { CloseIcon, HamburgerIcon, MenuIcon, MoonIcon, MoreIcon, SunIcon, TAB_IC
 import { useTheme } from './theme';
 import { NAV_GROUPS, NAV_ITEMS, pageName } from './nav';
 import { MapView } from './views/MapView';
+import { LiveMap } from './views/LiveMap';
 import { OneLine } from './views/OneLine';
 import { AlarmsPanel, EnergyPanel, EventsPanel, Kpis, TrainPanel } from './views/Panels';
 import { ElectricalView, EnergyView, MechanicalView, OperationsView, SourcesView } from './views/Departments';
@@ -179,6 +180,7 @@ export function App() {
           )}
           {tab === 'railway' && <In3D><Railway3D snap={snap} /></In3D>}
           {tab === 'train' && <In3D><TrainTwin snap={snap} /></In3D>}
+          {tab === 'map' && <LiveMap snap={snap} />}
           {tab === 'operations' && (
             <>
               <div className="row">

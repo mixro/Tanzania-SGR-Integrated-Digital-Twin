@@ -4,7 +4,7 @@ import type { ToWorker } from './worker';
 import { SIM } from '../data/params';
 import { EXPERIMENTS } from '../data/experiments';
 
-export type Tab = 'overview' | 'railway' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'civil' | 'signalling' | 'energy' | 'learn' | 'lab' | 'sources';
+export type Tab = 'overview' | 'railway' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'civil' | 'signalling' | 'energy' | 'map' | 'learn' | 'lab' | 'sources';
 
 /** One sample of the scenario impact trace kept for the Simulation Lab. */
 export interface LabSample { t: number; minKV: number | null; avgDelayMin: number; netMW: number; alarms: number }
