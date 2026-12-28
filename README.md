@@ -70,6 +70,21 @@ This is a training and planning model, not TRC's signalling design, and it never
 Later releases (from the plan): civil and track assets, maintenance,
 backend (FastAPI, PostGIS, TimescaleDB), and read-only integration of authorised live data.
 
+## Learning platform
+
+The side menu is grouped into Control centre, 3D twin, Departments, **Learn** and Reference.
+
+| Page | What students do there |
+| --- | --- |
+| Learn | Six short lessons with a quick check each, links into the 3D views and experiments, and a glossary |
+| Simulation Lab | Seven guided experiments that tick each step off when the simulation shows it, then the free scenario library and fault workbench |
+| Railway 3D | Follow a simulated train past stations, substations, radio sites and signalling blocks, with power, return current, radio and authority drawn |
+| Department pages | Labelled 3D equipment with a guided tour and a "Take apart" control |
+
+Lessons live in `src/data/lessons.ts` and experiments in `src/data/experiments.ts`. `tests/experiments.test.ts` runs every
+experiment through the engine, so a model change that makes one impossible fails the tests. Progress stays in the browser.
+All 3D shapes, liveries, station layouts and scenery are `ASSUMED`, and the track is drawn straight and level.
+
 ## Architecture
 
 ```
@@ -77,8 +92,9 @@ src/
   data/        reference data with provenance: corridor, timetable, params, sources
   engine/      pure TypeScript, no DOM: linear referencing, train dynamics, 2x25 kV solver, alarms, simulation
   app/         React UI; the engine runs in a Web Worker (worker.ts) and posts snapshots to one Zustand store
-               app/views/train3d: lazy-loaded Three.js train twin
-tests/         Vitest acceptance tests (engine, train twin, signalling)
+               app/three: shared 3D kit (geometry builder, materials, sky, track, labels)
+               app/views/train3d, system3d, equipment: lazy-loaded 3D views
+tests/         Vitest acceptance tests (engine, train twin, signalling, experiments)
 tools/         fetch-osm-alignment.mjs
 ```
 

@@ -15,6 +15,7 @@ export const TAB_ICONS: Record<Tab, ReactNode> = {
   civil: <Svg><path d="M3 9h18M3 9l2 4h14l2-4M6 13l-2 7h16l-2-7M8 5v4M16 5v4M6.5 5h3M14.5 5h3" /></Svg>,
   signalling: <Svg><rect x="8" y="2" width="8" height="14" rx="4" /><circle cx="12" cy="6.5" r="1.4" /><circle cx="12" cy="11.5" r="1.4" /><path d="M12 16v6M8 22h8" /></Svg>,
   energy: <Svg><path d="M3 20h18" /><path d="M6 20V12M11 20V6M16 20v-9M21 20V9" /></Svg>,
+  learn: <Svg><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11.5V17c3 2.5 9 2.5 12 0v-5.5M22 9v6" /></Svg>,
   lab: <Svg><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" /><path d="M7.5 14h9" /></Svg>,
   sources: <Svg><path d="M4 4h11l5 5v11H4z" /><path d="M15 4v5h5M8 13h8M8 17h6" /></Svg>,
 };

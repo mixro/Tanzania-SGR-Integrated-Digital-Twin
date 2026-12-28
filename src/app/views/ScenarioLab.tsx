@@ -4,6 +4,7 @@ import { SCENARIOS, SIGNALLING_SCENARIOS, type Command, type ScenarioId, type Sn
 import { fmtTime, useApp, type LabSample, type Tab } from '../store';
 import { Row, Tag, Value } from '../ui/Value';
 import { EventsPanel } from './Panels';
+import { GuidedExperiments } from './Experiments';
 
 /** Scenario library grouping, with the departments each scenario mainly affects. */
 const GROUPS: { id: string; name: string; ids: ScenarioId[]; tab: Tab }[] = [
@@ -257,13 +258,14 @@ function DeviationsPanel({ snap }: { snap: Snapshot }) {
   );
 }
 
-/** Simulation Lab: one place to load scenarios, inject faults, and watch their impact. */
+/** Simulation Lab: guided experiments first, then one place to load scenarios, inject faults, and watch their impact. */
 export function ScenarioLab({ snap }: { snap: Snapshot }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="hint lab-intro">
-        A training and planning sandbox. Scenarios and faults run only in this simulator; the layouts they act on are <Tag p="ASSUMED" long /> and every result is <Tag p="SIMULATED" long />.
+        Follow a guided experiment, or build your own from the scenario library and the fault workbench. Everything runs only in this simulator; the layouts are <Tag p="ASSUMED" long /> and every result is <Tag p="SIMULATED" long />.
       </div>
+      <GuidedExperiments />
       <div className="row">
         <div className="grow"><ScenarioLibrary snap={snap} /></div>
         <div className="side"><RunPanel snap={snap} /></div>

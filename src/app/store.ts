@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import type { Command, Snapshot } from '../engine/sim';
 import type { ToWorker } from './worker';
+import { SIM } from '../data/params';
+import { EXPERIMENTS } from '../data/experiments';
 
-export type Tab = 'overview' | 'railway' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'civil' | 'signalling' | 'energy' | 'lab' | 'sources';
+export type Tab = 'overview' | 'railway' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'civil' | 'signalling' | 'energy' | 'learn' | 'lab' | 'sources';
 
 /** One sample of the scenario impact trace kept for the Simulation Lab. */
 export interface LabSample { t: number; minKV: number | null; avgDelayMin: number; netMW: number; alarms: number }
@@ -19,12 +21,18 @@ export interface LabRun {
   samples: LabSample[];
 }
 
+/** Guided experiment in progress: how many steps the simulation has confirmed so far. */
+export interface ExperimentRun { id: string; step: number; ready: boolean }
+
 interface AppState {
   snap: Snapshot | null;
   speed: number;
   paused: boolean;
   tab: Tab;
   labRun: LabRun | null;
+  experiment: ExperimentRun | null;
+  startExperiment: (id: string) => void;
+  endExperiment: () => void;
   selectedTrain: string | null;
   follow: boolean;
   /** Which 3D equipment scene each department shows, so lessons can link straight to one. */
@@ -62,6 +70,23 @@ export const useApp = create<AppState>((set, get) => ({
   paused: false,
   tab: 'overview',
   labRun: null,
+  experiment: null,
+  startExperiment: (id) => {
+    const e = EXPERIMENTS.find((x) => x.id === id);
+    if (!e) return;
+    // A fresh run with the full timetable, so results match the instructions every time.
+    // The student's own service selection stays saved and returns on the next visit or reset.
+    send({ type: 'reset' });
+    send({ type: 'command', command: { type: 'services', disabled: [] } });
+    e.setup.forEach((command) => send({ type: 'command', command }));
+    if (get().paused) get().togglePause();
+    get().setSpeed(60);
+    set({ experiment: { id, step: 0, ready: false } });
+  },
+  endExperiment: () => {
+    send({ type: 'command', command: { type: 'services', disabled: loadDisabled() } });
+    set({ experiment: null });
+  },
   selectedTrain: null,
   follow: false,
   equip: {},
@@ -84,7 +109,7 @@ export const useApp = create<AppState>((set, get) => ({
     }
     send({ type: 'command', command });
   },
-  reset: () => send({ type: 'reset' }),
+  reset: () => { send({ type: 'reset' }); if (get().experiment) get().endExperiment(); },
 }));
 
 worker.onmessage = (e: MessageEvent<Snapshot>) => {
@@ -96,8 +121,18 @@ worker.onmessage = (e: MessageEvent<Snapshot>) => {
     patch.selectedTrain = first ? first.id : null;
   }
   patch.labRun = trackRun(useApp.getState().labRun, snap);
+  patch.experiment = trackExperiment(useApp.getState().experiment, snap);
   useApp.setState(patch);
 };
+
+/** Tick off the current step once the simulation shows it. Snapshots from before the restart are ignored. */
+function trackExperiment(run: ExperimentRun | null, snap: Snapshot): ExperimentRun | null {
+  if (!run) return null;
+  const e = EXPERIMENTS.find((x) => x.id === run.id)!;
+  if (!run.ready) return snap.t < SIM.startTimeS + 120 && snap.scenario === setupScenario(run.id) ? { ...run, ready: true } : run;
+  return run.step < e.steps.length && e.steps[run.step].done(snap) ? { ...run, step: run.step + 1 } : run;
+}
+const setupScenario = (id: string) => EXPERIMENTS.find((x) => x.id === id)!.setup.reduce<string>((s, c) => (c.type === 'scenario' ? c.id : s), 'normal');
 
 const LAB_SAMPLE_S = 30;
 const LAB_MAX_SAMPLES = 720; // 6 h of sim time at one sample every 30 s

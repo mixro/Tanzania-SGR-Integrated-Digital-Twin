@@ -11,6 +11,8 @@ import { AlarmsPanel, EnergyPanel, EventsPanel, Kpis, TrainPanel } from './views
 import { ElectricalView, EnergyView, MechanicalView, OperationsView, SourcesView } from './views/Departments';
 import { SignallingView } from './views/Ctc';
 import { ScenarioLab } from './views/ScenarioLab';
+import { LearnView } from './views/LearnView';
+import { ExperimentBar } from './views/Experiments';
 
 // Three.js is only loaded when a 3D view is opened
 const Railway3D = lazy(() => import('./views/system3d/Railway3D'));
@@ -160,7 +162,8 @@ export function App() {
 
       {!snap ? <div className="panel">Starting simulation…</div> : (
         <>
-          <Kpis snap={snap} />
+          {tab !== 'lab' && <ExperimentBar />}
+          {tab !== 'learn' && <Kpis snap={snap} />}
           {tab === 'overview' && (
             <>
               <div className="row">
@@ -191,6 +194,7 @@ export function App() {
           {tab === 'civil' && <In3D><Civil3D snap={snap} /></In3D>}
           {tab === 'signalling' && <><In3D><Signalling3D snap={snap} /></In3D><SignallingView snap={snap} /><section className="panel"><h2>Network map</h2><MapView height={360} /></section></>}
           {tab === 'energy' && <><In3D><Energy3D snap={snap} /></In3D><EnergyView snap={snap} /></>}
+          {tab === 'learn' && <LearnView />}
           {tab === 'lab' && <ScenarioLab snap={snap} />}
           {tab === 'sources' && <SourcesView />}
         </>

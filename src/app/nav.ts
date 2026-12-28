@@ -28,6 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'learn', name: 'Learn', items: [
+      { id: 'learn', name: 'Learn', short: 'Learn' },
       { id: 'lab', name: 'Simulation Lab', short: 'Lab' },
     ],
   },

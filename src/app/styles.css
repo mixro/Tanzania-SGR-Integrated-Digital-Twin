@@ -227,3 +227,39 @@ body, .panel, button, select { transition: background-color .2s ease, border-col
 .steps li.on button { border-color: var(--sim); color: var(--sim); background: var(--nav-current); }
 .steps p { margin: 6px 4px 6px 12px; font-size: 13.5px; line-height: 1.5; }
 @media (max-width: 640px) { .hud { padding: 6px 9px; font-size: 11.5px; } .hud-bl b { font-size: 16px; } .hud-tl span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } }
+
+/* ---------- Learn and guided experiments ---------- */
+.learn { display: flex; flex-direction: column; gap: 14px; }
+.learn-intro p { margin: 0 0 14px; max-width: 75ch; font-size: 15px; line-height: 1.6; }
+.chain { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 16px; }
+.chain span { position: relative; padding: 6px 11px; border-radius: 6px; background: var(--panel2); font-size: 13px; }
+.chain span:not(:last-child)::after { content: '›'; position: absolute; right: -14px; top: 4px; color: var(--sim); font-weight: 700; }
+.how { list-style: none; counter-reset: how; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 20px; }
+.how li { counter-increment: how; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; line-height: 1.5; }
+.how li strong::before { content: counter(how) '. '; color: var(--sim); }
+.learn-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.learn-head h2 { margin: 0; font-size: 17px; }
+.lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.lesson { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.lesson header { display: flex; gap: 12px; align-items: flex-start; } .lesson header > div { flex: 1; }
+.lesson h3 { margin: 0; font-size: 16px; }
+.lesson-n { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--nav-current); color: var(--sim); font-weight: 600; }
+.lesson ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; flex: 1; }
+.lesson li + li { margin-top: 4px; }
+.quiz { margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line2); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.quiz legend { float: left; width: 100%; margin-bottom: 6px; padding: 0; font-size: 13.5px; font-weight: 600; }
+.quiz button { text-align: left; min-height: 34px; height: auto; padding: 6px 12px; }
+.quiz button.right { border-color: var(--live); color: var(--live); } .quiz button.wrong { border-color: var(--high); color: var(--high); }
+.quiz p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; }
+.glossary { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px 24px; font-size: 13.5px; line-height: 1.5; }
+.glossary dt { font-weight: 600; } .glossary dd { margin: 0; color: var(--quiet); }
+.exp-run { display: flex; flex-direction: column; gap: 12px; }
+.exp-head { display: flex; flex-direction: column; gap: 2px; } .exp-head strong { font-size: 16px; } .exp-head span { color: var(--quiet); }
+.exp-steps { list-style: none; counter-reset: st; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.exp-steps li { counter-increment: st; display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: 8px; background: var(--panel2); font-size: 13.5px; color: var(--quiet); }
+.exp-steps li::before { content: counter(st); font-family: 'JetBrains Mono', monospace; width: 14px; }
+.exp-steps li.now { color: var(--ink); outline: 1px solid var(--sim); }
+.exp-steps li.done { color: var(--ink); } .exp-steps li.done::before { content: '✓'; color: var(--live); font-weight: 700; }
+.exp-end p { margin: 4px 0 0; font-size: 14px; line-height: 1.55; max-width: 80ch; }
+.expbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border: 1px solid var(--sim); border-radius: 8px; background: var(--nav-current); font-size: 13.5px; }
+.expbar span { flex: 1 1 240px; }
