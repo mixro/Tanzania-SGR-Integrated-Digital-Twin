@@ -7,6 +7,7 @@ const Svg = ({ children }: { children: ReactNode }) => (
 
 export const TAB_ICONS: Record<Tab, ReactNode> = {
   overview: <Svg><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></Svg>,
+  railway: <Svg><path d="M9 3 4 21M15 3l5 18M8 7h8M7 12h10M5.5 17h13" /></Svg>,
   train: <Svg><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 11h14M9 21l-2-4M15 21l2-4" /><circle cx="9" cy="14" r=".6" fill="currentColor" /><circle cx="15" cy="14" r=".6" fill="currentColor" /></Svg>,
   operations: <Svg><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>,
   electrical: <Svg><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></Svg>,

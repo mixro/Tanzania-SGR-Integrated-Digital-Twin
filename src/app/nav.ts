@@ -13,6 +13,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'twin', name: '3D twin', items: [
+      { id: 'railway', name: 'Railway 3D', short: 'Railway 3D' },
       { id: 'train', name: 'Train 3D', short: 'Train 3D' },
     ],
   },

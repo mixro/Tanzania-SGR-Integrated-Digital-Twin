@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Command, Snapshot } from '../engine/sim';
 import type { ToWorker } from './worker';
 
-export type Tab = 'overview' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'signalling' | 'energy' | 'lab' | 'sources';
+export type Tab = 'overview' | 'railway' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'signalling' | 'energy' | 'lab' | 'sources';
 
 /** One sample of the scenario impact trace kept for the Simulation Lab. */
 export interface LabSample { t: number; minKV: number | null; avgDelayMin: number; netMW: number; alarms: number }

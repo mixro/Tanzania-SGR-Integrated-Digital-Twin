@@ -35,8 +35,8 @@ export const useTheme = create<ThemeState>((set, get) => ({
 apply(useTheme.getState().theme);
 
 /**
- * Colours that cannot come from CSS variables: MapLibre paint properties,
- * canvas-drawn icons and the Three.js scene.
+ * Colours that cannot come from CSS variables: MapLibre paint properties
+ * and canvas-drawn icons.
  */
 export const MAP_COLORS = {
   dark: {
@@ -67,9 +67,4 @@ export const MAP_COLORS = {
     halo: '#ffffff',
     arrowStroke: '#ffffff',
   },
-} as const;
-
-export const SCENE_COLORS = {
-  dark: { bg: '#0b1013', sky: '#dfe9ef', ground: '#2a2a26' },
-  light: { bg: '#dfe7ec', sky: '#ffffff', ground: '#8a8a80' },
 } as const;

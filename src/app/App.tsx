@@ -12,7 +12,8 @@ import { ElectricalView, EnergyView, MechanicalView, OperationsView, SourcesView
 import { SignallingView } from './views/Ctc';
 import { ScenarioLab } from './views/ScenarioLab';
 
-// Three.js is only loaded when the 3D train view is opened
+// Three.js is only loaded when a 3D view is opened
+const Railway3D = lazy(() => import('./views/system3d/Railway3D'));
 const TrainTwin = lazy(() => import('./views/train3d/TrainTwin'));
 
 const MOBILE_QUERY = '(max-width: 768px)';
@@ -166,6 +167,7 @@ export function App() {
               </div>
             </>
           )}
+          {tab === 'railway' && <Suspense fallback={<div className="panel">Loading 3D railway…</div>}><Railway3D snap={snap} /></Suspense>}
           {tab === 'train' && <Suspense fallback={<div className="panel">Loading 3D model…</div>}><TrainTwin snap={snap} /></Suspense>}
           {tab === 'operations' && (
             <>

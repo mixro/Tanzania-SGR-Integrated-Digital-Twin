@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { CONSIST_PROVENANCE, EMU8_CONSIST, MECH } from '../../../data/consist';
 import { EMU8 } from '../../../data/params';
 import type { Snapshot, TrainView } from '../../../engine/sim';
 import { wheelRpm } from '../../../engine/mechanical';
 import { useApp } from '../../store';
-import { SCENE_COLORS, useTheme } from '../../theme';
+import { GroundPlane } from '../../three/Ground';
+import { groundMaterial } from '../../three/materials';
+import { Outdoor, Stage } from '../../three/Stage';
+import { FORMATION, OverheadLine, StraightTrack } from '../../three/Track';
 import { Row, Tag, Value } from '../../ui/Value';
-import { carOffsets, Track, TrainModel, type Selection } from './TrainModel';
+import { carOffsets, TrainModel, type Selection } from './TrainModel';
 
 const PART_INFO: Record<Selection['kind'], { title: string; text: string }> = {
   car: { title: 'Car body', text: 'Passenger saloon. Load and class split per car are ASSUMED until TRC seating plans are available; the 589-seat total is published.' },
@@ -19,7 +21,7 @@ const PART_INFO: Record<Selection['kind'], { title: string; text: string }> = {
   converter: { title: 'Underframe equipment', text: 'Motor cars: traction converter feeding the motors. Trailer cars: auxiliary converter, batteries and, on some designs, the main transformer.' },
 };
 
-const VIEWS = { whole: { pos: [40, 48, 170] as const, target: [0, 2, 0] as const } };
+const VIEWS = { whole: { pos: [134, 7, 24] as const, target: [92, 1.5, 0] as const } };
 
 function Inspector({ t, sel, setSel }: { t: TrainView; sel: Selection | null; setSel: (s: Selection | null) => void }) {
   const command = useApp((s) => s.command);
@@ -109,7 +111,7 @@ function Occupancy({ t, onPick }: { t: TrainView; onPick: (car: number) => void 
 export default function TrainTwin({ snap }: { snap: Snapshot }) {
   const selected = useApp((s) => s.selectedTrain);
   const select = useApp((s) => s.select);
-  const theme = useTheme((s) => s.theme);
+  const paused = useApp((s) => s.paused);
   const t = snap.trains.find((x) => x.id === selected);
   const [inspect, setInspect] = useState(false);
   const [sel, setSel] = useState<Selection | null>(null);
@@ -127,9 +129,17 @@ export default function TrainTwin({ snap }: { snap: Snapshot }) {
       c.target.set(...VIEWS.whole.target);
     } else {
       const x = offsets.find((o) => o.def.index === car)!.x;
-      cam.position.set(x + 20, 9, 28);
+      cam.position.set(x + 15, 6, 23);
       c.target.set(x, 1.8, 0);
     }
+    c.update();
+  };
+
+  const look = (pos: [number, number, number], target: [number, number, number]) => {
+    const c = controls.current;
+    if (!c) return;
+    c.object.position.set(...pos);
+    c.target.set(...target);
     c.update();
   };
 
@@ -153,23 +163,24 @@ export default function TrainTwin({ snap }: { snap: Snapshot }) {
         </h2>
         <div className="controls" style={{ marginBottom: 8 }}>
           <button className="small" onClick={() => focusCar(null)}>Whole train</button>
+          <button className="small" onClick={() => look([offsets[0].x + 7.5, 1.1, 6.5], [offsets[0].x + 9.4, 0.7, 0])}>Bogie</button>
+          <button className="small" onClick={() => look([offsets[2].x + 13, 7.6, 7], [offsets[2].x + 7, 4.8, 0])}>Pantograph</button>
           {EMU8_CONSIST.map((c) => <button key={c.index} className="small" onClick={() => focusCar(c.index)}>Car {c.index}</button>)}
         </div>
-        <div style={{ height: 460, borderRadius: 8, overflow: 'hidden', background: SCENE_COLORS[theme].bg }}>
-          <Canvas camera={{ position: [...VIEWS.whole.pos], fov: 40, near: 0.1, far: 2000 }} dpr={[1, 2]} onPointerMissed={() => setSel(null)}>
-            <color attach="background" args={[SCENE_COLORS[theme].bg]} />
-            <hemisphereLight args={[SCENE_COLORS[theme].sky, SCENE_COLORS[theme].ground, 0.8]} />
-            <directionalLight position={[40, 60, 30]} intensity={1.6} />
-            <directionalLight position={[-50, 30, -40]} intensity={0.5} />
-            <TrainModel train={t} inspect={inspect} sel={sel} onPick={setSel} />
-            <Track />
-            <OrbitControls ref={controls} makeDefault target={[...VIEWS.whole.target]} maxPolarAngle={Math.PI / 2 - 0.05} minDistance={4} maxDistance={260} />
-          </Canvas>
-        </div>
+        <Stage label={`3D model of ${t.id}`} height={500} camera={{ pos: [...VIEWS.whole.pos], fov: 32 }} onMiss={() => setSel(null)}>
+          <Outdoor shadowSize={115} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FORMATION, 0]} receiveShadow material={groundMaterial()}>
+            <GroundPlane />
+          </mesh>
+          <TrainModel train={t} inspect={inspect} sel={sel} onPick={setSel} speedFactor={paused ? 0 : 1} />
+          <StraightTrack length={280} />
+          <OverheadLine from={-150} units={3} />
+          <OrbitControls ref={controls} makeDefault target={[...VIEWS.whole.target]} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={2.5} maxDistance={260} />
+        </Stage>
         <div className="hint" style={{ marginTop: 8 }}>
-          Generic procedural model of an 8-car 25 kV EMU <Tag p="ASSUMED" />, not a replica of the manufacturer's design. Motor cars {motorCars}; pantographs on cars 3 and 6 <Tag p="ASSUMED" />.
+          Engineering model of the 8-car 25 kV EMU: proportions and equipment layout are <Tag p="ASSUMED" /> until manufacturer drawings are available. Motor cars {motorCars}; pantographs on cars 3 and 6 <Tag p="ASSUMED" />.
           Wheels turn with simulated speed, doors open at platforms, the pantograph lowers on a fault. Drag to rotate, scroll to zoom.
-          {inspect ? ' Inspection mode: the body is transparent and axle boxes are coloured by bearing temperature (blue cool, red hot).' : ''}
+          {inspect ? ' Inspection mode: the body is transparent, seats fill with the simulated passengers, and axle boxes are coloured by bearing temperature (blue cool, red hot).' : ''}
         </div>
       </section>
       <div className="side" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

@@ -193,3 +193,16 @@ button:disabled { opacity: .45; cursor: default; }
 :root[data-theme='dark'] .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); }
 body, .panel, button, select { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
 @media (prefers-reduced-motion: reduce) { body, .panel, button, select { transition: none; } }
+
+/* ---------- 3D views ---------- */
+.stage { position: relative; border-radius: 8px; overflow: hidden; background: #b9cddb; touch-action: pan-y; }
+.stage-msg { display: grid; place-items: center; height: 100%; padding: 24px; text-align: center; color: #14202a; }
+.tag3d { display: inline-block; padding: 2px 7px; border-radius: 5px; background: rgba(10, 20, 26, .78); color: #f2f7f8; font-size: 11.5px; white-space: nowrap; }
+.hud { position: absolute; z-index: 5; pointer-events: none; background: rgba(10, 20, 26, .74); color: #f2f7f8; border-radius: 8px; padding: 8px 11px; font-size: 12.5px; line-height: 1.4; }
+.hud-tl { top: 10px; left: 10px; max-width: min(340px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 2px; }
+.hud-tl strong { font-size: 14px; }
+.hud-bl { left: 10px; bottom: 10px; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.hud-bl b { font-size: 20px; }
+.hud-bl i { width: 1px; align-self: stretch; margin: 0 5px; background: rgba(255, 255, 255, .25); }
+.ctl-sep { width: 1px; height: 22px; background: var(--line); }
+.explain { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; }
