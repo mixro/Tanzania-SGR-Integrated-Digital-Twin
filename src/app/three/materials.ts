@@ -22,8 +22,8 @@ const hot = (m: THREE.MeshStandardMaterial, intensity: number) => {
 };
 const all = (f: (m: THREE.MeshStandardMaterial) => THREE.MeshStandardMaterial) =>
   Object.fromEntries(Object.entries(FINISH).map(([k, m]) => [k, f(m)])) as Record<Finish, THREE.MeshStandardMaterial>;
-export const FINISH_HOVER = all((m) => hot(m, 0.16));
-export const FINISH_SELECTED = all((m) => hot(m, 0.38));
+export const FINISH_HOVER = all((m) => hot(m, 0.12));
+export const FINISH_SELECTED = all((m) => hot(m, 0.24));
 /** Faded finish for the parts around a selected component. */
 export const FINISH_GHOST = all((m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.14; c.depthWrite = false; return c; });
 

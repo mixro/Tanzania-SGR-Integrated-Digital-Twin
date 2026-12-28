@@ -179,12 +179,14 @@ function Shell({ def, look, inspect, lights }: { def: CarDef; look: Look; inspec
   );
 }
 
-export function TrainModel({ train, inspect = false, sel = null, onPick, lateral, speedFactor = 1, lights = 0.08 }: {
+export function TrainModel({ train, inspect = false, sel = null, onPick, lateral, speedFactor = 1, lights = 0.08, count = 8 }: {
   train: TrainView; inspect?: boolean; sel?: Selection | null; onPick?: (s: Selection) => void;
   /** Sideways offset of the track at a distance from the train centre (used where the train crosses into a loop). */
   lateral?: (x: number) => number; speedFactor?: number; lights?: number;
+  /** Show only the leading cars (used in teaching scenes). */
+  count?: number;
 }) {
-  const cars = useMemo(carOffsets, []);
+  const cars = useMemo(() => carOffsets().slice(0, count), [count]);
   const spin = useRef(0);
   const groups = useRef<(THREE.Group | null)[]>([]);
   useFrame((_, dt) => {
@@ -254,7 +256,7 @@ export function TrainModel({ train, inspect = false, sel = null, onPick, lateral
                 </Pickable>
               );
             })}
-            {n < EMU8_CONSIST.length && <group position={[-half - GAP / 2, 0, 0]}><Part make={bellows} /></group>}
+            {n < count && <group position={[-half - GAP / 2, 0, 0]}><Part make={bellows} /></group>}
           </group>
         );
       })}

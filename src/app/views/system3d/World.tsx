@@ -5,6 +5,7 @@ import { Corridor } from '../../../engine/corridor';
 import { feedAt } from '../../../engine/network';
 import type { Snapshot, TrainView } from '../../../engine/sim';
 import { GroundPlane } from '../../three/Ground';
+import { chevron, Flow, FLOW } from '../../three/Flow';
 import { Label } from '../../three/Label';
 import { groundMaterial, hash } from '../../three/materials';
 import { Part } from '../../three/Part';
@@ -124,25 +125,6 @@ function Hills({ line }: { line: RefObject<number> }) {
   );
 }
 
-const pulseGeo = new THREE.SphereGeometry(0.21, 10, 8);
-const pulse = (c: string) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
-const DRAW = pulse('#ffb400'), REGEN = pulse('#36f07c'), RETURN = pulse('#53b4ff'), RADIO = pulse('#7fd8ff'), MA = new THREE.MeshBasicMaterial({ color: '#25d366', transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
-const chevron = (() => { const s = new THREE.Shape([[-0.9, -1.1], [0.1, -1.1], [1.1, 0], [0.1, 1.1], [-0.9, 1.1], [0.1, 0]].map(([a, b]) => new THREE.Vector2(a, b))); const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); return g; })();
-
-/** Moving dots along a path given by `place(k)`, k in 0..1. Negative rate runs backwards. */
-function Flow({ n, rate, material, geometry = pulseGeo, place }: { n: number; rate: number; material: THREE.Material; geometry?: THREE.BufferGeometry; place: (k: number, m: THREE.Matrix4) => void }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const phase = useRef(0);
-  const m = useMemo(() => new THREE.Matrix4(), []);
-  useFrame((_, dt) => {
-    phase.current = (((phase.current + (rate * Math.min(dt, 0.1)) / n) % (1 / n)) + 1 / n) % (1 / n);
-    if (!ref.current) return;
-    for (let i = 0; i < n; i++) { place(i / n + phase.current, m); ref.current.setMatrixAt(i, m); }
-    ref.current.instanceMatrix.needsUpdate = true;
-  });
-  return <instancedMesh ref={ref} args={[geometry, material, n]} frustumCulled={false} dispose={null} />;
-}
-
 /** Current from the feeding substation to the raised pantograph and back through the rails. Colour shows direction. */
 function PowerFlow({ snap, train, line }: { snap: Snapshot; train: TrainView; line: RefObject<number> }) {
   const feed = feedAt(snap.network, train.chainage);
@@ -157,8 +139,8 @@ function PowerFlow({ snap, train, line }: { snap: Snapshot; train: TrainView; li
   const s = new THREE.Vector3(size, size, size), q = new THREE.Quaternion(), v = new THREE.Vector3();
   return (
     <group>
-      <Flow n={N} rate={regen ? -3 : 3} material={regen ? REGEN : DRAW} place={(k, m) => { const a = src(), x = a + (px - a) * k; m.compose(v.set(x, TRACK.wireH + 0.02, z(x)), q, s); }} />
-      <Flow n={N} rate={regen ? 3 : -3} material={RETURN} place={(k, m) => { const a = src(), x = a + (px - a) * k; m.compose(v.set(x, 0.05, z(x) + 0.75), q, s); }} />
+      <Flow n={N} rate={regen ? -3 : 3} material={regen ? FLOW.regen : FLOW.draw} place={(k, m) => { const a = src(), x = a + (px - a) * k; m.compose(v.set(x, TRACK.wireH + 0.02, z(x)), q, s); }} />
+      <Flow n={N} rate={regen ? 3 : -3} material={FLOW.ret} place={(k, m) => { const a = src(), x = a + (px - a) * k; m.compose(v.set(x, 0.05, z(x) + 0.75), q, s); }} />
     </group>
   );
 }
@@ -172,7 +154,7 @@ function Authority({ train, line }: { train: TrainView; line: RefObject<number> 
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, train.direction === 1 ? 0 : Math.PI, 0)), one = new THREE.Vector3(1.1, 1, 1), v = new THREE.Vector3();
   return (
     <>
-      <Flow n={n} rate={0.9} material={MA} geometry={chevron} place={(k, m) => { const x = train.direction * (4 + k * (reach - 4)); m.compose(v.set(x, 0.06, trackZ(line.current + x, train.direction)), q, one); }} />
+      <Flow n={n} rate={0.9} material={FLOW.authority} geometry={chevron} place={(k, m) => { const x = train.direction * (4 + k * (reach - 4)); m.compose(v.set(x, 0.06, trackZ(line.current + x, train.direction)), q, one); }} />
       {dist < 1200 && (
         <PosRef x={eoa} z={trackZ(eoa, train.direction)} line={line}>
           <mesh position={[0, 2.6, 0]} rotation={[0, Math.PI / 2, 0]}><planeGeometry args={[4, 5.2]} /><meshBasicMaterial color="#ff3b2f" transparent opacity={0.35} side={THREE.DoubleSide} depthWrite={false} /></mesh>
@@ -187,7 +169,7 @@ function RadioLink({ snap, train, line }: { snap: Snapshot; train: TrainView; li
   const site = snap.signalling.bts.find((b) => b.id === train.etcs.radio);
   if (!site || train.mode === 'finished') return null;
   const s = new THREE.Vector3(1.6, 1.6, 1.6), q = new THREE.Quaternion(), v = new THREE.Vector3(), x0 = -train.direction * 9;
-  return <Flow n={26} rate={3.5} material={RADIO} place={(k, m) => { const bx = THREE.MathUtils.clamp(site.chainage - line.current, -1400, 1400); m.compose(v.set(x0 + (bx - x0) * k, 4.2 + (BTS_H - 4) * k + Math.sin(k * Math.PI) * 14, BTS_Z * k), q, s); }} />;
+  return <Flow n={26} rate={3.5} material={FLOW.radio} place={(k, m) => { const bx = THREE.MathUtils.clamp(site.chainage - line.current, -1400, 1400); m.compose(v.set(x0 + (bx - x0) * k, 4.2 + (BTS_H - 4) * k + Math.sin(k * Math.PI) * 14, BTS_Z * k), q, s); }} />;
 }
 
 function OtherTrain({ train, line, factor, lights }: { train: TrainView; line: RefObject<number>; factor: number; lights: number }) {

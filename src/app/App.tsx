@@ -14,8 +14,15 @@ import { ScenarioLab } from './views/ScenarioLab';
 
 // Three.js is only loaded when a 3D view is opened
 const Railway3D = lazy(() => import('./views/system3d/Railway3D'));
+const Power3D = lazy(() => import('./views/equipment/Power3D'));
+const Mechanical3D = lazy(() => import('./views/equipment/Mechanical3D'));
+const Civil3D = lazy(() => import('./views/equipment/Civil3D'));
+const Signalling3D = lazy(() => import('./views/equipment/Signalling3D'));
+const Operations3D = lazy(() => import('./views/equipment/Operations3D'));
+const Energy3D = lazy(() => import('./views/equipment/Energy3D'));
 const TrainTwin = lazy(() => import('./views/train3d/TrainTwin'));
 
+const In3D = ({ children }: { children: React.ReactNode }) => <Suspense fallback={<div className="panel">Loading 3D view…</div>}>{children}</Suspense>;
 const MOBILE_QUERY = '(max-width: 768px)';
 const SPEEDS = [1, 10, 60, 300];
 const MENU_KEY = 'sgr-twin:menu-collapsed';
@@ -167,8 +174,8 @@ export function App() {
               </div>
             </>
           )}
-          {tab === 'railway' && <Suspense fallback={<div className="panel">Loading 3D railway…</div>}><Railway3D snap={snap} /></Suspense>}
-          {tab === 'train' && <Suspense fallback={<div className="panel">Loading 3D model…</div>}><TrainTwin snap={snap} /></Suspense>}
+          {tab === 'railway' && <In3D><Railway3D snap={snap} /></In3D>}
+          {tab === 'train' && <In3D><TrainTwin snap={snap} /></In3D>}
           {tab === 'operations' && (
             <>
               <div className="row">
@@ -176,12 +183,14 @@ export function App() {
                 <div className="side"><TrainPanel snap={snap} /></div>
               </div>
               <OperationsView snap={snap} />
+              <In3D><Operations3D snap={snap} /></In3D>
             </>
           )}
-          {tab === 'electrical' && <><ElectricalView snap={snap} /><AlarmsPanel snap={snap} /></>}
-          {tab === 'mechanical' && <div className="row"><div className="grow"><MechanicalView snap={snap} /></div><div className="side"><TrainPanel snap={snap} /></div></div>}
-          {tab === 'signalling' && <><SignallingView snap={snap} /><section className="panel"><h2>Network map</h2><MapView height={360} /></section></>}
-          {tab === 'energy' && <EnergyView snap={snap} />}
+          {tab === 'electrical' && <><In3D><Power3D snap={snap} /></In3D><ElectricalView snap={snap} /><AlarmsPanel snap={snap} /></>}
+          {tab === 'mechanical' && <><In3D><Mechanical3D snap={snap} /></In3D><div className="row"><div className="grow"><MechanicalView snap={snap} /></div><div className="side"><TrainPanel snap={snap} /></div></div></>}
+          {tab === 'civil' && <In3D><Civil3D snap={snap} /></In3D>}
+          {tab === 'signalling' && <><In3D><Signalling3D snap={snap} /></In3D><SignallingView snap={snap} /><section className="panel"><h2>Network map</h2><MapView height={360} /></section></>}
+          {tab === 'energy' && <><In3D><Energy3D snap={snap} /></In3D><EnergyView snap={snap} /></>}
           {tab === 'lab' && <ScenarioLab snap={snap} />}
           {tab === 'sources' && <SourcesView />}
         </>

@@ -21,6 +21,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'departments', name: 'Departments', items: [
       { id: 'electrical', name: 'Electrical', short: 'Electrical' },
       { id: 'mechanical', name: 'Mechanical', short: 'Mechanical' },
+      { id: 'civil', name: 'Track & civil', short: 'Track' },
       { id: 'signalling', name: 'Signalling & CTC', short: 'Signalling' },
       { id: 'energy', name: 'Energy', short: 'Energy' },
     ],

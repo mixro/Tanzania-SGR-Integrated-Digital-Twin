@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Command, Snapshot } from '../engine/sim';
 import type { ToWorker } from './worker';
 
-export type Tab = 'overview' | 'railway' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'signalling' | 'energy' | 'lab' | 'sources';
+export type Tab = 'overview' | 'railway' | 'train' | 'operations' | 'electrical' | 'mechanical' | 'civil' | 'signalling' | 'energy' | 'lab' | 'sources';
 
 /** One sample of the scenario impact trace kept for the Simulation Lab. */
 export interface LabSample { t: number; minKV: number | null; avgDelayMin: number; netMW: number; alarms: number }
@@ -27,6 +27,9 @@ interface AppState {
   labRun: LabRun | null;
   selectedTrain: string | null;
   follow: boolean;
+  /** Which 3D equipment scene each department shows, so lessons can link straight to one. */
+  equip: Record<string, string>;
+  setEquip: (key: string, value: string) => void;
   setTab: (t: Tab) => void;
   select: (id: string | null) => void;
   setFollow: (f: boolean) => void;
@@ -61,6 +64,8 @@ export const useApp = create<AppState>((set, get) => ({
   labRun: null,
   selectedTrain: null,
   follow: false,
+  equip: {},
+  setEquip: (key, value) => set((s) => ({ equip: { ...s.equip, [key]: value } })),
   setTab: (tab) => set({ tab }),
   select: (selectedTrain) => set({ selectedTrain }),
   setFollow: (follow) => set({ follow }),
