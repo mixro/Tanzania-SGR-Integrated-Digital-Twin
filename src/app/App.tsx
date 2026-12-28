@@ -4,6 +4,7 @@ import { fmtTime, useApp, type Tab } from './store';
 import { Tag } from './ui/Value';
 import { CloseIcon, HamburgerIcon, MenuIcon, MoonIcon, MoreIcon, SunIcon, TAB_ICONS } from './ui/Icons';
 import { useTheme } from './theme';
+import { NAV_GROUPS, NAV_ITEMS, pageName } from './nav';
 import { MapView } from './views/MapView';
 import { OneLine } from './views/OneLine';
 import { AlarmsPanel, EnergyPanel, EventsPanel, Kpis, TrainPanel } from './views/Panels';
@@ -14,17 +15,6 @@ import { ScenarioLab } from './views/ScenarioLab';
 // Three.js is only loaded when the 3D train view is opened
 const TrainTwin = lazy(() => import('./views/train3d/TrainTwin'));
 
-const TABS: { id: Tab; name: string; short: string }[] = [
-  { id: 'overview', name: 'Overview', short: 'Overview' },
-  { id: 'train', name: 'Train 3D', short: 'Train 3D' },
-  { id: 'operations', name: 'Operations', short: 'Operations' },
-  { id: 'electrical', name: 'Electrical', short: 'Electrical' },
-  { id: 'mechanical', name: 'Mechanical', short: 'Mechanical' },
-  { id: 'signalling', name: 'Signalling & CTC', short: 'Signalling' },
-  { id: 'energy', name: 'Energy', short: 'Energy' },
-  { id: 'lab', name: 'Scenarios Lab', short: 'Lab' },
-  { id: 'sources', name: 'Sources and parameters', short: 'Sources' },
-];
 const MOBILE_QUERY = '(max-width: 768px)';
 const SPEEDS = [1, 10, 60, 300];
 const MENU_KEY = 'sgr-twin:menu-collapsed';
@@ -61,7 +51,7 @@ function BottomNav({ tab, onSelect, menuOpen, onMore }: { tab: Tab; onSelect: (t
   return (
     <nav className="bottomnav" aria-label="Pages">
       <div className="bottomnav-scroll" ref={scroller}>
-        {TABS.map((t) => (
+        {NAV_ITEMS.map((t) => (
           <button key={t.id} className="bn-item" aria-current={tab === t.id ? 'page' : undefined} onClick={() => onSelect(t.id)} aria-label={t.name}>
             {TAB_ICONS[t.id]}<span>{t.short}</span>
           </button>
@@ -109,11 +99,16 @@ export function App() {
           <img className="logo" src="/logo.svg" alt="" width={32} height={32} />
           <span className="label">Digital Twin</span>
         </div>
-        <nav aria-label="Departments">
-          {TABS.map((t) => (
-            <button key={t.id} className="navitem" aria-current={tab === t.id ? 'page' : undefined} onClick={() => selectTab(t.id)} title={iconOnly ? t.name : undefined} aria-label={iconOnly ? t.name : undefined}>
-              {TAB_ICONS[t.id]}<span className="label">{t.name}</span>
-            </button>
+        <nav aria-label="Pages">
+          {NAV_GROUPS.map((g) => (
+            <div key={g.id} className="navgroup" role="group" aria-label={g.name}>
+              <div className="navgroup-title" aria-hidden="true"><span className="label">{g.name}</span></div>
+              {g.items.map((t) => (
+                <button key={t.id} className="navitem" aria-current={tab === t.id ? 'page' : undefined} onClick={() => selectTab(t.id)} title={iconOnly ? t.name : undefined} aria-label={iconOnly ? t.name : undefined}>
+                  {TAB_ICONS[t.id]}<span className="label">{t.name}</span>
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <button className="navitem toggle theme-item" onClick={toggleTheme}
@@ -138,7 +133,7 @@ export function App() {
         </button>
         <img className="top-logo" src="/logo.svg" alt="" width={36} height={36} />
         <div className="top-title">
-          <h1>SGR Digital Twin <span className="page-name">· {TABS.find((t) => t.id === tab)?.name}</span></h1>
+          <h1>SGR Digital Twin <span className="page-name">· {pageName(tab)}</span></h1>
           <div className="sub">Integrated Railway Operations &amp; Engineering Simulator · Dar es Salaam – Dodoma corridor</div>
         </div>
         <button className="iconbtn theme" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>

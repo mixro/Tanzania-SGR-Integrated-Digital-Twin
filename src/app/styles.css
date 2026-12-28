@@ -39,13 +39,19 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, 
 /* The side menu already shows the logo when it is expanded on desktop, so the top bar shows it only otherwise. */
 .shell:not(.collapsed):not(.mobile) .top-logo { display: none; }
 .sidenav .brand .label { font-weight: 600; }
-.navitem { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid transparent; background: transparent; color: var(--quiet); text-align: left; white-space: nowrap; }
+.navitem { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 38px; flex: 0 0 auto; padding: 0 10px; border: 1px solid transparent; background: transparent; color: var(--quiet); text-align: left; white-space: nowrap; }
 .navitem svg { flex: 0 0 20px; }
 .navitem:hover { background: var(--panel2); color: var(--ink); border-color: transparent; }
 .navitem[aria-current='page'] { background: var(--nav-current); color: var(--ink); border-color: var(--sim); }
 .navitem[aria-current='page'] svg { color: var(--sim); }
 .navitem.toggle { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
 .navitem.theme-item + .navitem.toggle { margin-top: 0; border-top-color: transparent; }
+/* Page groups: a heading when expanded, a divider line when collapsed to icons */
+.navgroup { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
+.navgroup + .navgroup { margin-top: 10px; }
+.navgroup-title { padding: 2px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--quiet); }
+.shell.collapsed .navgroup + .navgroup { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.shell.collapsed .navgroup-title { display: none; }
 .shell.collapsed .sidenav { flex-basis: 60px; width: 60px; }
 .shell.collapsed .sidenav .label { display: none; }
 .shell.collapsed .navitem { justify-content: center; padding: 0; }
@@ -150,7 +156,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 @media (prefers-reduced-motion: reduce) { .sidenav, .scrim { transition: none !important; } }
 
-/* ---------- Scenarios Lab ---------- */
+/* ---------- Simulation Lab ---------- */
 .lab-intro { color: var(--quiet); font-size: 12.5px; line-height: 1.6; }
 .lab-group + .lab-group { margin-top: 14px; }
 .lab-group h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--quiet); text-transform: uppercase; letter-spacing: .06em; }

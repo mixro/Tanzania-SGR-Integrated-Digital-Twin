@@ -257,7 +257,7 @@ function DeviationsPanel({ snap }: { snap: Snapshot }) {
   );
 }
 
-/** Scenarios Lab: one place to load scenarios, inject faults, and watch their impact. */
+/** Simulation Lab: one place to load scenarios, inject faults, and watch their impact. */
 export function ScenarioLab({ snap }: { snap: Snapshot }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
