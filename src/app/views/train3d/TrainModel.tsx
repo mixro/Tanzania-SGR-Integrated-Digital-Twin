@@ -1,27 +1,27 @@
 import { useMemo, useRef, useState } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { EMU8_CONSIST, MECH, type CarDef } from '../../../data/consist';
 import type { TrainView } from '../../../engine/sim';
+import { BODY, bodyGeometry, carSkin, DOOR, endGeometry } from '../../three/carBody';
+import { box, cyl, sphere, tube, type Solid } from '../../three/geo';
+import { Part, type Look } from '../../three/Part';
+import * as gear from '../../three/runningGear';
+import { at, Instances, TRACK } from '../../three/Track';
 
 /**
- * Procedural, generic 8-car 25 kV EMU. Dimensions are ASSUMED and the styling is
- * deliberately neutral: this is an engineering representation, not a replica of
- * any manufacturer's or operator's livery.
+ * Procedural 8-car 25 kV EMU. Dimensions and layout are ASSUMED; the white and orange
+ * colours follow published descriptions of the fleet. No operator or manufacturer marks.
  */
 export type PartKind = 'car' | 'bogie' | 'pantograph' | 'doors' | 'hvac' | 'converter';
 export interface Selection { kind: PartKind; car: number; bogie?: 0 | 1 }
 
-export const BODY_W = 3.2;
-const FLOOR = 1.15;
-const ROOF = 4.0;
-const GAP = 0.9;
+const GAP = 0.8;
+export const TRAIN_LENGTH = EMU8_CONSIST.reduce((s, c) => s + c.lengthM, 0) + GAP * (EMU8_CONSIST.length - 1);
 
 export function carOffsets(): { def: CarDef; x: number }[] {
   // Car 1 at the +x end (direction of travel to the right)
-  const total = EMU8_CONSIST.reduce((s, c) => s + c.lengthM, 0) + GAP * (EMU8_CONSIST.length - 1);
-  let x = total / 2;
+  let x = TRAIN_LENGTH / 2;
   return EMU8_CONSIST.map((def) => {
     const cx = x - def.lengthM / 2;
     x -= def.lengthM + GAP;
@@ -37,306 +37,229 @@ const tempColour = (c: number) => {
 const isSel = (s: Selection | null, kind: PartKind, car: number, bogie?: number) =>
   !!s && s.kind === kind && s.car === car && (bogie === undefined || s.bogie === bogie);
 
-function Pickable({ children, onPick, selected, hoverable }: {
-  children: (state: { hot: boolean }) => React.ReactNode; onPick: () => void; selected: boolean; hoverable: boolean;
-}) {
+function Pickable({ children, onPick, selected }: { children: (look: Look) => React.ReactNode; onPick?: () => void; selected: boolean }) {
   const [hover, setHover] = useState(false);
+  if (!onPick) return <group>{children(selected ? 'selected' : 'normal')}</group>;
   return (
     <group
       onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); onPick(); }}
-      onPointerOver={(e: ThreeEvent<PointerEvent>) => { if (!hoverable) return; e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
+      onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
       onPointerOut={() => { setHover(false); document.body.style.cursor = ''; }}
     >
-      {children({ hot: selected || hover })}
+      {children(selected ? 'selected' : hover ? 'hover' : 'normal')}
     </group>
   );
 }
 
-const highlight = (hot: boolean) => (hot ? { emissive: new THREE.Color('#3DD6C6'), emissiveIntensity: 0.55 } : { emissive: new THREE.Color('#000000'), emissiveIntensity: 0 });
+// ---------- Part recipes (geometry is built once and shared) ----------
+const bogieCommon = (): Solid[] => [...gear.frameSolids(), ...gear.axleBoxSolids(), ...gear.primarySolids(), ...gear.airSpringSolids(), ...gear.tractionRodSolids()];
+const bogieMotor = () => [bogieCommon(), gear.motorSolids(), gear.gearboxSolids(), gear.brakeSolids(true)];
+const bogieTrailer = () => [bogieCommon(), gear.brakeSolids(false)];
+const wheelsetMotor = () => [gear.wheelsetSolids(), gear.gearSolids()];
+const wheelsetTrailer = () => [gear.wheelsetSolids(), gear.discSolids()];
 
-function NoseGeometry({ length }: { length: number }) {
-  const geo = useMemo(() => {
-    const s = new THREE.Shape();
-    s.moveTo(0, FLOOR + 0.1);
-    s.lineTo(0.25, FLOOR + 1.0);
-    s.quadraticCurveTo(0.9, ROOF - 0.7, 2.6, ROOF - 0.12);
-    s.lineTo(length, ROOF);
-    s.lineTo(length, FLOOR);
-    s.lineTo(0.15, FLOOR);
-    s.closePath();
-    const g = new THREE.ExtrudeGeometry(s, { depth: BODY_W - 0.3, bevelEnabled: true, bevelSize: 0.15, bevelThickness: 0.15, bevelSegments: 3, curveSegments: 16 });
-    g.translate(0, 0, -(BODY_W - 0.3) / 2);
-    return g;
-  }, [length]);
-  return <primitive object={geo} attach="geometry" />;
-}
+const louvre = (x: number, w: number, z: number) => Array.from({ length: 6 }, (_, i) => box(w, 0.03, 0.02, [x, 0.5 + i * 0.07, z], '#1c2225', { chamfer: 0 }));
+const underMotor = () => [
+  box(5.6, 0.62, 2.5, [0, 0.66, 0], '#4f5d66'), [-1, 1].flatMap((s) => [-1.9, 0, 1.9].flatMap((x) => louvre(x, 1.5, s * 1.262))),
+  box(1.6, 0.5, 2.3, [-4, 0.7, 0], '#59666e'), cyl(0.2, 1.5, [4, 0.7, 0.7], 'x', '#7b868c'), cyl(0.2, 1.5, [4, 0.7, -0.7], 'x', '#7b868c'),
+];
+const underTrailer = () => [
+  box(3.6, 0.66, 2.4, [-1.4, 0.64, 0], '#5b666d'), [-1, 1].flatMap((s) => louvre(-1.4, 3, s * 1.212)),
+  box(2.0, 0.5, 2.3, [2.4, 0.7, 0], '#6d6a4c'), cyl(0.24, 1.8, [5, 0.68, 0.6], 'x', '#7b868c'), cyl(0.24, 1.8, [5, 0.68, -0.6], 'x', '#7b868c'),
+];
+const hvac = () => [
+  box(4.0, 0.3, 2.0, [0, 0.1, 0], '#b9bfc2', { chamfer: 0.08 }),
+  [-1.3, 0, 1.3].flatMap((x) => [cyl(0.42, 0.05, [x, 0.27, 0], 'y', '#2b3135', { seg: 28 }), cyl(0.44, 0.03, [x, 0.265, 0], 'y', '#8b9499', { finish: 'metal', seg: 28 }), box(0.8, 0.02, 0.05, [x, 0.3, 0], '#8b9499'), box(0.05, 0.02, 0.8, [x, 0.3, 0], '#8b9499')]),
+];
+const roofHV = () => [
+  // vacuum circuit breaker, surge arrester and roof cable
+  box(0.7, 0.18, 0.5, [-2.1, 0.09, 0.35], '#8b9499'), cyl(0.1, 0.5, [-2.1, 0.4, 0.35], 'y', '#7a3f28', { finish: 'ceramic' }),
+  cyl(0.06, 0.45, [-1.5, 0.22, -0.4], 'y', '#7a3f28', { finish: 'ceramic' }), tube([[-0.9, 0.35, 0.3], [-1.5, 0.5, 0.35], [-2.1, 0.66, 0.35]], 0.018, '#c07a45', { finish: 'metal' }),
+];
+const doorLeaf = () => [box(DOOR.w / 2, DOOR.y1 - DOOR.y0, 0.04, [0, (DOOR.y0 + DOOR.y1) / 2, 0], '#dfe3e4', { chamfer: 0.012 }), box(0.4, 0.95, 0.05, [0, 2.42, 0], '#22323b', { finish: 'ceramic', chamfer: 0.012 }), box(DOOR.w / 2, 0.28, 0.046, [0, 1.48, 0], '#ee7a1c', { chamfer: 0 })];
+const bellows = () => Array.from({ length: 6 }, (_, i) => box(0.09, 2.45, 2.2, [-0.36 + i * 0.145, 2.35, 0], i % 2 ? '#1a1d1f' : '#2b3033', { finish: 'rubber', chamfer: 0.04 }));
+const cabFront = () => [box(0.5, 0.35, 0.4, [-0.25, 0.62, 0], '#2a3034'), [-1, 1].map((s) => box(1.2, 0.22, 0.05, [-1.4, 0.55, s * 1.1], '#2a3034'))].flat();
+const headlamps = () => [-1, 1].map((s) => sphere(0.085, [-0.62, 1.98, s * 0.6], '#fff6e0', { finish: 'glow' }));
+const taillamps = () => [-1, 1].map((s) => sphere(0.07, [-0.62, 1.98, s * 0.6], '#ff2a1a', { finish: 'glow' }));
+const seat = () => [box(0.44, 0.12, 0.44, [0, 0.42, 0], '#2f6f8f'), box(0.12, 0.72, 0.44, [-0.22, 0.78, 0], '#2f6f8f'), box(0.08, 0.36, 0.3, [0, 0.18, 0], '#555c60')];
+const seatBusiness = () => [box(0.5, 0.14, 0.54, [0, 0.42, 0], '#8a4b1e'), box(0.13, 0.8, 0.54, [-0.25, 0.82, 0], '#8a4b1e'), box(0.08, 0.36, 0.3, [0, 0.18, 0], '#555c60')];
+const person = () => [box(0.26, 0.5, 0.36, [-0.06, 0.74, 0], '#e2a13a', { chamfer: 0.09 }), sphere(0.12, [-0.04, 1.14, 0], '#6b442c'), box(0.4, 0.13, 0.3, [0.12, 0.54, 0], '#39434a', { chamfer: 0.05 })];
 
-function Wheelset({ x, z0, rpm }: { x: number; z0: number; rpm: number }) {
+const END = endGeometry();
+const endMat = new THREE.MeshStandardMaterial({ color: '#c6cbcd', roughness: 0.6, side: THREE.DoubleSide });
+
+function Wheelset({ x, spin, motored }: { x: number; spin: React.RefObject<number>; motored: boolean }) {
   const ref = useRef<THREE.Group>(null);
-  useFrame((_, dt) => {
-    if (ref.current) ref.current.rotation.z -= (rpm / 60) * 2 * Math.PI * Math.min(dt, 0.1);
-  });
-  const r = MECH.wheelDiameterM.value / 2;
-  return (
-    <group position={[x, r, z0]} ref={ref}>
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.07, 0.07, 1.9, 12]} />
-        <meshStandardMaterial color="#555b60" metalness={0.8} roughness={0.4} />
-      </mesh>
-      {[-0.75, 0.75].map((z) => (
-        <mesh key={z} position={[0, 0, z]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[r, r, 0.14, 24]} />
-          <meshStandardMaterial color="#6b7176" metalness={0.85} roughness={0.35} />
-        </mesh>
-      ))}
-      {/* spoke marker so rotation is visible */}
-      <mesh position={[0, r * 0.55, 0.83]}>
-        <boxGeometry args={[0.08, r * 0.9, 0.02]} />
-        <meshStandardMaterial color="#c9d3d8" />
-      </mesh>
-    </group>
-  );
+  useFrame(() => { if (ref.current) ref.current.rotation.z = -spin.current; });
+  return <group position={[x, gear.R, 0]} ref={ref}><Part make={motored ? wheelsetMotor : wheelsetTrailer} /></group>;
 }
 
-function Bogie({ x, car, bogie, motored, rpm, bearingC, hotAxle, sel, onPick, inspect }: {
-  x: number; car: number; bogie: 0 | 1; motored: boolean; rpm: number; bearingC: number; hotAxle: boolean; sel: Selection | null; onPick: (s: Selection) => void; inspect: boolean;
-}) {
-  const heat = tempColour(bearingC);
-  return (
-    <Pickable selected={isSel(sel, 'bogie', car, bogie)} hoverable onPick={() => onPick({ kind: 'bogie', car, bogie })}>
-      {({ hot }) => (
-        <group position={[x, 0, 0]}>
-          <mesh position={[0, 0.72, 0]}>
-            <boxGeometry args={[3.0, 0.32, 2.1]} />
-            <meshStandardMaterial color={motored ? '#3a4a55' : '#4a5258'} {...highlight(hot)} />
-          </mesh>
-          <Wheelset x={-1.25} z0={0} rpm={rpm} />
-          <Wheelset x={1.25} z0={0} rpm={rpm} />
-          {/* axle boxes, coloured by simulated bearing temperature in inspection mode */}
-          {[-1.25, 1.25].flatMap((ax) => [-1.02, 1.02].map((z) => (
-            <mesh key={`${ax}${z}`} position={[ax, MECH.wheelDiameterM.value / 2, z]}>
-              <boxGeometry args={[0.32, 0.3, 0.22]} />
-              <meshStandardMaterial color={inspect || hotAxle ? heat : '#2d3438'} emissive={inspect || hotAxle ? heat : '#000'} emissiveIntensity={inspect || hotAxle ? 0.35 : 0} />
-            </mesh>
-          )))}
-          {motored && [-0.55, 0.55].map((mx) => (
-            <mesh key={mx} position={[mx, 0.5, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.24, 0.24, 0.8, 16]} />
-              <meshStandardMaterial color="#c98b2b" metalness={0.5} roughness={0.5} {...highlight(hot)} />
-            </mesh>
-          ))}
-          {/* springs */}
-          {[-0.9, 0.9].map((sx) => (
-            <mesh key={sx} position={[sx, 0.98, 0]}>
-              <cylinderGeometry args={[0.18, 0.18, 0.22, 12]} />
-              <meshStandardMaterial color="#20262a" />
-            </mesh>
-          ))}
-        </group>
-      )}
-    </Pickable>
-  );
-}
-
-const ARM = 1.6;
-const WIRE_H = ROOF + 2.3;
-const RAISED_A = Math.asin((WIRE_H - (ROOF + 0.05) - 0.25 - 0.05) / (2 * ARM));
-
-function Pantograph({ x, raised, faulty, onPick, selected }: { x: number; raised: boolean; faulty: boolean; onPick: () => void; selected: boolean }) {
+const PIVOT = 0.75;
+/** Pantograph with linked arms: the head stays level and rises straight up to the contact wire. */
+export function Pantograph({ raised, look = 'normal' }: { raised: boolean; look?: Look }) {
   const lower = useRef<THREE.Group>(null);
   const upper = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
-  const a = useRef(raised ? RAISED_A : 0.12);
+  const { low, up, base } = gear.PANTO;
+  const top = TRACK.wireH - 0.15 - BODY.roof - base;
+  const h = useRef(raised ? top : 0.12);
   useFrame((_, dt) => {
-    const target = raised ? RAISED_A : 0.12;
-    a.current += (target - a.current) * Math.min(1, dt * 2.5);
-    const t = a.current;
-    const ex = 0.6 - ARM * Math.cos(t), ey = 0.25 + ARM * Math.sin(t);
-    if (lower.current) lower.current.rotation.z = -t;
-    if (upper.current) {
-      upper.current.position.set(ex, ey, 0);
-      upper.current.rotation.z = t;
-    }
-    if (head.current) head.current.position.set(0.6, 0.25 + 2 * ARM * Math.sin(t) + 0.05, 0);
+    h.current += ((raised ? top : 0.12) - h.current) * Math.min(1, dt * 1.8);
+    const H = h.current, X = 0.2, D = Math.hypot(X, H);
+    const a = Math.atan2(H, X) + Math.acos(THREE.MathUtils.clamp((low * low + D * D - up * up) / (2 * low * D), -1, 1));
+    const kx = PIVOT + low * Math.cos(a), ky = base + low * Math.sin(a);
+    if (lower.current) lower.current.rotation.z = a - Math.PI;
+    if (upper.current) { upper.current.position.set(kx, ky, 0); upper.current.rotation.z = Math.atan2(base + H - ky, PIVOT + X - kx); }
+    head.current?.position.set(PIVOT + X, base + H, 0);
   });
-  const col = faulty ? '#ff7a6b' : '#d6dde1';
-  return (
-    <Pickable selected={selected} hoverable onPick={onPick}>
-      {({ hot }) => (
-        <group position={[x, ROOF + 0.05, 0]}>
-          <mesh position={[0, 0.12, 0]}>
-            <boxGeometry args={[1.8, 0.24, 1.4]} />
-            <meshStandardMaterial color="#5b6670" {...highlight(hot)} />
-          </mesh>
-          <group ref={lower} position={[0.6, 0.25, 0]}>
-            <mesh position={[-ARM / 2, 0, 0]}>
-              <boxGeometry args={[ARM, 0.08, 0.08]} />
-              <meshStandardMaterial color={col} {...highlight(hot)} />
-            </mesh>
-          </group>
-          <group ref={upper}>
-            <mesh position={[ARM / 2, 0, 0]}>
-              <boxGeometry args={[ARM, 0.06, 0.06]} />
-              <meshStandardMaterial color={col} {...highlight(hot)} />
-            </mesh>
-          </group>
-          <group ref={head}>
-            <mesh>
-              <boxGeometry args={[0.14, 0.08, 1.9]} />
-              <meshStandardMaterial color="#20262a" {...highlight(hot)} />
-            </mesh>
-          </group>
-        </group>
-      )}
-    </Pickable>
-  );
-}
-
-export function TrainModel({ train, inspect, sel, onPick }: { train: TrainView; inspect: boolean; sel: Selection | null; onPick: (s: Selection) => void }) {
-  const cars = useMemo(carOffsets, []);
-  const rpm = (train.speed / (Math.PI * MECH.wheelDiameterM.value)) * 60;
-  const bodyOpacity = inspect ? 0.22 : 1;
-  const body = { color: '#eef2f4', transparent: inspect, opacity: bodyOpacity, metalness: 0.2, roughness: 0.45, depthWrite: !inspect };
-
   return (
     <group>
-      {cars.map(({ def, x }) => {
-        const cs = train.cars.find((c) => c.index === def.index)!;
-        const L = def.lengthM;
-        const half = L / 2;
-        const noseLen = 5.5;
-        const frontCab = def.index === 1;
-        const rearCab = def.index === EMU8_CONSIST.length;
-        const bodyStart = rearCab ? -half + noseLen : -half;
-        const bodyEnd = frontCab ? half - noseLen : half;
-        const bodyLen = bodyEnd - bodyStart;
-        const bodyMid = (bodyStart + bodyEnd) / 2;
-        const doorXs = [-half + 4.2, half - 4.2];
-        const panto = train.pantographs.find((p) => p.car === def.index);
-        return (
-          <group key={def.index} position={[x, 0, 0]}>
-            {/* Car body */}
-            <Pickable selected={isSel(sel, 'car', def.index)} hoverable={!inspect} onPick={() => onPick({ kind: 'car', car: def.index })}>
-              {({ hot }) => (
-                <group>
-                  <RoundedBox args={[bodyLen, ROOF - FLOOR, BODY_W]} radius={0.22} smoothness={3} position={[bodyMid, (ROOF + FLOOR) / 2, 0]}>
-                    <meshStandardMaterial key={inspect ? 'see-through' : 'solid'} {...body} {...highlight(hot)} />
-                  </RoundedBox>
-                  {frontCab && (
-                    <mesh position={[half, 0, 0]} rotation={[0, Math.PI, 0]}>
-                      <NoseGeometry length={noseLen} />
-                      <meshStandardMaterial key={inspect ? 'see-through' : 'solid'} {...body} {...highlight(hot)} />
-                    </mesh>
-                  )}
-                  {rearCab && (
-                    <mesh position={[-half, 0, 0]}>
-                      <NoseGeometry length={noseLen} />
-                      <meshStandardMaterial key={inspect ? 'see-through' : 'solid'} {...body} {...highlight(hot)} />
-                    </mesh>
-                  )}
-                  {/* window band and accent stripe (generic) */}
-                  {[-1, 1].map((side) => (
-                    <group key={side}>
-                      <mesh position={[bodyMid, 2.95, side * (BODY_W / 2 + 0.005)]}>
-                        <boxGeometry args={[bodyLen - 1, 0.75, 0.02]} />
-                        <meshStandardMaterial key={inspect ? 'i' : 'e'} color="#1c2a33" transparent={inspect} opacity={inspect ? 0.3 : 1} metalness={0.6} roughness={0.15} />
-                      </mesh>
-                      <mesh position={[bodyMid, 1.75, side * (BODY_W / 2 + 0.006)]}>
-                        <boxGeometry args={[bodyLen - 0.4, 0.22, 0.02]} />
-                        <meshStandardMaterial key={inspect ? 'i' : 'e'} color="#1f6f9f" transparent={inspect} opacity={inspect ? 0.3 : 1} />
-                      </mesh>
-                    </group>
-                  ))}
-                </group>
-              )}
-            </Pickable>
-
-            {/* Windscreens */}
-            {frontCab && <mesh position={[half - 1.1, 3.35, 0]} rotation={[0, 0, -0.75]}><boxGeometry args={[1.2, 0.05, BODY_W - 0.8]} /><meshStandardMaterial color="#10181d" metalness={0.7} roughness={0.1} /></mesh>}
-            {rearCab && <mesh position={[-half + 1.1, 3.35, 0]} rotation={[0, 0, 0.75]}><boxGeometry args={[1.2, 0.05, BODY_W - 0.8]} /><meshStandardMaterial color="#10181d" metalness={0.7} roughness={0.1} /></mesh>}
-
-            {/* Doors: slide open while the train dwells */}
-            <Pickable selected={isSel(sel, 'doors', def.index)} hoverable onPick={() => onPick({ kind: 'doors', car: def.index })}>
-              {({ hot }) => (
-                <group>
-                  {doorXs.flatMap((dx) => [-1, 1].flatMap((side) => [-0.5, 0.5].map((leaf) => (
-                    <mesh key={`${dx}${side}${leaf}`} position={[dx + leaf * (train.doorsOpen ? 1.5 : 0.6), 2.25, side * (BODY_W / 2 + 0.03)]}>
-                      <boxGeometry args={[0.62, 2.0, 0.04]} />
-                      <meshStandardMaterial color={train.doorsOpen ? '#3DD6C6' : '#9aa7ae'} {...highlight(hot)} />
-                    </mesh>
-                  ))))}
-                </group>
-              )}
-            </Pickable>
-
-            {/* Roof: HVAC */}
-            <Pickable selected={isSel(sel, 'hvac', def.index)} hoverable onPick={() => onPick({ kind: 'hvac', car: def.index })}>
-              {({ hot }) => (
-                <mesh position={[def.pantograph ? -half / 2 - 1 : 0, ROOF + 0.25, 0]}>
-                  <boxGeometry args={[4.2, 0.45, 2.2]} />
-                  <meshStandardMaterial color="#8d989f" {...highlight(hot)} />
-                </mesh>
-              )}
-            </Pickable>
-            {panto && (
-              <Pantograph x={half / 2} raised={panto.raised} faulty={panto.faulty} selected={isSel(sel, 'pantograph', def.index)} onPick={() => onPick({ kind: 'pantograph', car: def.index })} />
-            )}
-
-            {/* Underframe: traction converter on motor cars, auxiliary / transformer on trailers */}
-            <Pickable selected={isSel(sel, 'converter', def.index)} hoverable onPick={() => onPick({ kind: 'converter', car: def.index })}>
-              {({ hot }) => (
-                <mesh position={[0, FLOOR - 0.35, 0]}>
-                  <boxGeometry args={[def.motored ? 6 : 4.5, 0.6, 2.4]} />
-                  <meshStandardMaterial color={def.motored ? '#2f6f8f' : '#5e6a72'} {...highlight(hot)} />
-                </mesh>
-              )}
-            </Pickable>
-
-            {/* Bogies */}
-            {([0, 1] as const).map((b) => (
-              <Bogie key={b} x={b === 0 ? half - 3.6 : -half + 3.6} car={def.index} bogie={b} motored={def.motored} rpm={rpm}
-                bearingC={cs.bearingC[b]} hotAxle={cs.hotAxle[b]} sel={sel} onPick={onPick} inspect={inspect} />
-            ))}
-
-            {/* Gangway to the next car */}
-            {def.index < EMU8_CONSIST.length && (
-              <mesh position={[-half - GAP / 2, 2.4, 0]}>
-                <boxGeometry args={[GAP + 0.1, 2.4, 2.0]} />
-                <meshStandardMaterial color="#20262a" />
-              </mesh>
-            )}
-          </group>
-        );
-      })}
-      {/* Overhead contact wire (25 kV) */}
-      <mesh position={[0, WIRE_H + 0.02, 0]}>
-        <boxGeometry args={[260, 0.03, 0.03]} />
-        <meshStandardMaterial color={train.energised && !train.inNeutralSection ? '#f2b84b' : '#555'} emissive={train.energised && !train.inNeutralSection ? '#f2b84b' : '#000'} emissiveIntensity={0.6} />
-      </mesh>
+      <Part make={gear.pantoBase} look={look} />
+      <group ref={lower} position={[PIVOT, base, 0]}><Part make={gear.pantoLower} look={look} /></group>
+      <group ref={upper}><Part make={gear.pantoUpper} look={look} /></group>
+      <group ref={head}><Part make={gear.pantoHead} look={look} /></group>
     </group>
   );
 }
 
-export function Track() {
-  const sleepers = useMemo(() => Array.from({ length: 360 }, (_, i) => -135 + i * 0.75), []);
+function Doors({ xs, open, look }: { xs: number[]; open: boolean; look: Look }) {
+  const refs = useRef<(THREE.Group | null)[]>([]);
+  const k = useRef(open ? 1 : 0);
+  useFrame((_, dt) => {
+    k.current = THREE.MathUtils.clamp(k.current + (open ? dt : -dt) / 1.8, 0, 1);
+    // Plug doors: move out first, then slide along the body
+    const out = Math.min(1, k.current * 5) * 0.06, slide = Math.max(0, k.current - 0.12) / 0.88 * 0.66;
+    refs.current.forEach((g, i) => {
+      if (!g) return;
+      const side = i % 4 < 2 ? -1 : 1, leaf = i % 2 ? 1 : -1;
+      g.position.set(xs[Math.floor(i / 4)] + leaf * (DOOR.w / 4 + slide), 0, side * (BODY.w / 2 - 0.005 + out));
+    });
+  });
+  return <>{xs.flatMap((x, d) => [0, 1, 2, 3].map((i) => <group key={`${x}${i}`} ref={(g) => { refs.current[d * 4 + i] = g; }}><Part make={doorLeaf} look={look} /></group>))}</>;
+}
+
+function Interior({ def, passengers }: { def: CarDef; passengers: number }) {
+  const business = def.travelClass === 'Business';
+  const seats = useMemo(() => {
+    const zs = business ? [-1.05, -0.48, 0.48, 1.05] : [-1.15, -0.7, 0.24, 0.69, 1.14];
+    const out: THREE.Matrix4[] = [];
+    const x0 = -def.lengthM / 2 + 1.2, x1 = def.lengthM / 2 - (def.cab ? BODY.nose : 1.2);
+    const pitch = Math.max(0.78, (x1 - x0 - 3.6) / Math.ceil(def.seats / zs.length));
+    for (let x = x0; out.length < def.seats && x < x1; x += pitch) {
+      if (Math.abs(Math.abs(x) - (def.lengthM / 2 - DOOR.offset)) < 1 && !(def.cab && x > 0)) continue;
+      for (const z of zs) if (out.length < def.seats) out.push(at(x, BODY.floor, z));
+    }
+    return out;
+  }, [def, business]);
+  const people = useMemo(() => seats.filter((_, i) => (i * 37) % seats.length < (passengers / def.seats) * seats.length), [seats, passengers, def]);
+  return <><Instances make={business ? seatBusiness : seat} at={seats} /><Instances make={person} at={people} /></>;
+}
+
+function Shell({ def, look, inspect, lights }: { def: CarDef; look: Look; inspect: boolean; lights: number }) {
+  const geo = useMemo(() => bodyGeometry(def.lengthM, def.cab), [def]);
+  const mat = useMemo(() => {
+    const skin = carSkin(def.lengthM, def.cab, def.travelClass === 'Business', `CAR ${def.index}`);
+    return new THREE.MeshPhysicalMaterial({ map: skin.map, roughnessMap: skin.rough, roughness: 1, metalness: 0.05, clearcoat: 0.5, clearcoatRoughness: 0.12, emissiveMap: skin.glow, side: THREE.DoubleSide });
+  }, [def]);
+  // Selection tints the whole body; otherwise only the windows glow, more strongly at night
+  const active = look !== 'normal';
+  mat.emissiveMap = active ? null : carSkin(def.lengthM, def.cab, def.travelClass === 'Business', `CAR ${def.index}`).glow;
+  mat.emissive.set(active ? '#1fd1be' : '#ffffff');
+  mat.emissiveIntensity = active ? (look === 'selected' ? 0.22 : 0.1) : lights;
+  mat.transparent = inspect;
+  mat.opacity = inspect ? 0.32 : 1;
+  mat.depthWrite = !inspect;
+  mat.needsUpdate = true;
+  return (
+    <>
+      <mesh geometry={geo} material={mat} castShadow={!inspect} receiveShadow={!inspect} renderOrder={inspect ? 5 : 0} />
+      {!inspect && <mesh geometry={END} material={endMat} position={[-def.lengthM / 2, 0, 0]} dispose={null} />}
+      {!inspect && !def.cab && <mesh geometry={END} material={endMat} position={[def.lengthM / 2, 0, 0]} dispose={null} />}
+    </>
+  );
+}
+
+export function TrainModel({ train, inspect = false, sel = null, onPick, lateral, speedFactor = 1, lights = 0.08, count = 8 }: {
+  train: TrainView; inspect?: boolean; sel?: Selection | null; onPick?: (s: Selection) => void;
+  /** Sideways offset of the track at a distance from the train centre (used where the train crosses into a loop). */
+  lateral?: (x: number) => number; speedFactor?: number; lights?: number;
+  /** Show only the leading cars (used in teaching scenes). */
+  count?: number;
+}) {
+  const cars = useMemo(() => carOffsets().slice(0, count), [count]);
+  const spin = useRef(0);
+  const groups = useRef<(THREE.Group | null)[]>([]);
+  useFrame((_, dt) => {
+    // Turn rate is capped so that fast wheels do not appear to stand still or run backwards
+    spin.current = (spin.current + Math.min((train.speed * speedFactor) / gear.R, 18) * Math.min(dt, 0.1)) % (Math.PI * 200);
+    if (lateral) groups.current.forEach((g, i) => {
+      if (!g) return;
+      const c = cars[i], d = c.def.lengthM / 2 - 3.8, za = lateral(c.x - d), zb = lateral(c.x + d);
+      g.position.z = (za + zb) / 2;
+      g.rotation.y = -Math.atan2(zb - za, 2 * d);
+    });
+  });
+  const pick = (s: Selection) => (onPick ? () => onPick(s) : undefined);
+
   return (
     <group>
-      <mesh position={[0, -0.05, 0]} receiveShadow>
-        <boxGeometry args={[280, 0.1, 6]} />
-        <meshStandardMaterial color="#3b3a36" roughness={1} />
-      </mesh>
-      {[-0.7175, 0.7175].map((z) => (
-        <mesh key={z} position={[0, 0.08, z]}>
-          <boxGeometry args={[280, 0.15, 0.07]} />
-          <meshStandardMaterial color="#9aa1a5" metalness={0.8} roughness={0.3} />
-        </mesh>
-      ))}
-      {sleepers.map((x) => (
-        <mesh key={x} position={[x, 0.02, 0]}>
-          <boxGeometry args={[0.26, 0.08, 2.6]} />
-          <meshStandardMaterial color="#6d6a63" roughness={1} />
-        </mesh>
-      ))}
+      {cars.map(({ def, x }, i) => {
+        const cs = train.cars.find((c) => c.index === def.index)!;
+        const L = def.lengthM, half = L / 2, n = def.index;
+        const rear = def.cab && n !== 1;
+        const flip: [number, number, number] = [0, rear ? Math.PI : 0, 0];
+        const panto = train.pantographs.find((p) => p.car === n);
+        const doorXs = def.cab ? [-half + DOOR.offset] : [-half + DOOR.offset, half - DOOR.offset];
+        return (
+          <group key={n} position={[x, 0, 0]} ref={(g) => { groups.current[i] = g; }}>
+            <group rotation={flip}>
+              {/* In inspection mode the see-through body does not block clicks on the parts inside */}
+              <Pickable selected={isSel(sel, 'car', n)} onPick={inspect ? undefined : pick({ kind: 'car', car: n })}>
+                {(look) => <Shell def={def} look={look} inspect={inspect} lights={lights} />}
+              </Pickable>
+              <Pickable selected={isSel(sel, 'doors', n)} onPick={pick({ kind: 'doors', car: n })}>
+                {(look) => <Doors xs={doorXs} open={train.doorsOpen} look={look} />}
+              </Pickable>
+              {def.cab && <group position={[half, 0, 0]}><Part make={cabFront} /><Part make={rear ? taillamps : headlamps} shadow={false} /></group>}
+              {inspect && <Interior def={def} passengers={cs.passengers} />}
+            </group>
+            <Pickable selected={isSel(sel, 'hvac', n)} onPick={pick({ kind: 'hvac', car: n })}>
+              {(look) => <group position={[def.pantograph ? -3.5 : rear ? 3 : def.cab ? -3 : 0, BODY.roof - 0.02, 0]}><Part make={hvac} look={look} /></group>}
+            </Pickable>
+            {panto && (
+              <Pickable selected={isSel(sel, 'pantograph', n)} onPick={pick({ kind: 'pantograph', car: n })}>
+                {(look) => <group position={[half - 6.5, BODY.roof - 0.04, 0]}><Pantograph raised={panto.raised} look={look} /><Part make={roofHV} look={look} /></group>}
+              </Pickable>
+            )}
+            <Pickable selected={isSel(sel, 'converter', n)} onPick={pick({ kind: 'converter', car: n })}>
+              {(look) => <Part make={def.motored ? underMotor : underTrailer} look={look} />}
+            </Pickable>
+            {([0, 1] as const).map((b) => {
+              const bx = b === 0 ? half - 3.8 : -half + 3.8;
+              const showHeat = inspect || cs.hotAxle[b];
+              const heat = tempColour(cs.bearingC[b]);
+              return (
+                <Pickable key={b} selected={isSel(sel, 'bogie', n, b)} onPick={pick({ kind: 'bogie', car: n, bogie: b })}>
+                  {(look) => (
+                    <group position={[bx, 0, 0]}>
+                      <Part make={def.motored ? bogieMotor : bogieTrailer} look={look} />
+                      <Wheelset x={-gear.WB / 2} spin={spin} motored={def.motored} />
+                      <Wheelset x={gear.WB / 2} spin={spin} motored={def.motored} />
+                      {showHeat && [-1, 1].flatMap((sx) => [-1, 1].map((s) => (
+                        <mesh key={`${sx}${s}`} position={[(sx * gear.WB) / 2, gear.R, s * 1.19]} rotation={[Math.PI / 2, 0, 0]}>
+                          <cylinderGeometry args={[0.16, 0.16, 0.04, 24]} />
+                          <meshStandardMaterial color={heat} emissive={heat} emissiveIntensity={0.7} />
+                        </mesh>
+                      )))}
+                    </group>
+                  )}
+                </Pickable>
+              );
+            })}
+            {n < count && <group position={[-half - GAP / 2, 0, 0]}><Part make={bellows} /></group>}
+          </group>
+        );
+      })}
     </group>
   );
 }

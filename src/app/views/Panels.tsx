@@ -18,7 +18,7 @@ export function Kpis({ snap }: { snap: Snapshot }) {
   );
 }
 
-const modeText = (t: TrainView) => (t.mode === 'waiting' ? 'Waiting to depart' : t.mode === 'dwell' ? 'At platform' : t.mode === 'finished' ? 'Terminated' : t.speed > 0.5 ? 'Running' : 'Stopped');
+export const modeText = (t: TrainView) => (t.mode === 'waiting' ? 'Waiting to depart' : t.mode === 'dwell' ? 'At platform' : t.mode === 'finished' ? 'Terminated' : t.speed > 0.5 ? 'Running' : 'Stopped');
 
 const LIMITS = [40, 60, 80, 100, 120, 140];
 

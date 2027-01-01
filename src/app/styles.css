@@ -39,13 +39,19 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, 
 /* The side menu already shows the logo when it is expanded on desktop, so the top bar shows it only otherwise. */
 .shell:not(.collapsed):not(.mobile) .top-logo { display: none; }
 .sidenav .brand .label { font-weight: 600; }
-.navitem { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid transparent; background: transparent; color: var(--quiet); text-align: left; white-space: nowrap; }
+.navitem { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 38px; flex: 0 0 auto; padding: 0 10px; border: 1px solid transparent; background: transparent; color: var(--quiet); text-align: left; white-space: nowrap; }
 .navitem svg { flex: 0 0 20px; }
 .navitem:hover { background: var(--panel2); color: var(--ink); border-color: transparent; }
 .navitem[aria-current='page'] { background: var(--nav-current); color: var(--ink); border-color: var(--sim); }
 .navitem[aria-current='page'] svg { color: var(--sim); }
 .navitem.toggle { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
 .navitem.theme-item + .navitem.toggle { margin-top: 0; border-top-color: transparent; }
+/* Page groups: a heading when expanded, a divider line when collapsed to icons */
+.navgroup { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
+.navgroup + .navgroup { margin-top: 10px; }
+.navgroup-title { padding: 2px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--quiet); }
+.shell.collapsed .navgroup + .navgroup { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.shell.collapsed .navgroup-title { display: none; }
 .shell.collapsed .sidenav { flex-basis: 60px; width: 60px; }
 .shell.collapsed .sidenav .label { display: none; }
 .shell.collapsed .navitem { justify-content: center; padding: 0; }
@@ -150,7 +156,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 @media (prefers-reduced-motion: reduce) { .sidenav, .scrim { transition: none !important; } }
 
-/* ---------- Scenarios Lab ---------- */
+/* ---------- Simulation Lab ---------- */
 .lab-intro { color: var(--quiet); font-size: 12.5px; line-height: 1.6; }
 .lab-group + .lab-group { margin-top: 14px; }
 .lab-group h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--quiet); text-transform: uppercase; letter-spacing: .06em; }
@@ -187,3 +193,78 @@ button:disabled { opacity: .45; cursor: default; }
 :root[data-theme='dark'] .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); }
 body, .panel, button, select { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
 @media (prefers-reduced-motion: reduce) { body, .panel, button, select { transition: none; } }
+
+/* ---------- 3D views ---------- */
+.stage { position: relative; border-radius: 8px; overflow: hidden; background: #b9cddb; touch-action: pan-y; }
+.stage-msg { display: grid; place-items: center; height: 100%; padding: 24px; text-align: center; color: #14202a; }
+.tag3d { display: inline-block; padding: 2px 7px; border-radius: 5px; background: rgba(10, 20, 26, .78); color: #f2f7f8; font-size: 11.5px; white-space: nowrap; }
+.hud { position: absolute; z-index: 5; pointer-events: none; background: rgba(10, 20, 26, .74); color: #f2f7f8; border-radius: 8px; padding: 8px 11px; font-size: 12.5px; line-height: 1.4; }
+.hud-tl { top: 10px; left: 10px; max-width: min(340px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 2px; }
+.hud-tl strong { font-size: 14px; }
+.hud-bl { left: 10px; bottom: 10px; max-width: calc(100% - 20px); }
+.hud-bl.mono { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.hud-bl b { font-size: 20px; }
+.hud-bl i { width: 1px; align-self: stretch; margin: 0 5px; background: rgba(255, 255, 255, .25); }
+.ctl-sep { width: 1px; height: 22px; background: var(--line); }
+.explain { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; }
+.equip { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
+.equip-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tour { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 8px; background: var(--panel2); font-size: 13px; }
+.tour button { min-width: 36px; font-size: 14px; }
+.equip-text h3 { margin: 0 0 6px; font-size: 16px; }
+.equip-text p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; }
+.partlist { list-style: none; counter-reset: part; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.partlist li { counter-increment: part; }
+.partlist button { width: 100%; text-align: left; background: transparent; border-color: var(--line2); }
+.partlist button::before { content: counter(part); display: inline-block; width: 22px; color: var(--quiet); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.apart { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--quiet); }
+.apart input { width: 120px; accent-color: var(--sim); }
+@media (max-width: 1000px) { .equip { grid-template-columns: minmax(0, 1fr); } .partlist { flex-direction: row; flex-wrap: wrap; } .partlist button { width: auto; } }
+.story { padding: 10px 12px; border-radius: 8px; background: var(--panel2); display: flex; flex-direction: column; gap: 3px; }
+.story strong { font-size: 14.5px; } .story p { margin: 0; font-size: 13px; line-height: 1.5; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.steps button { width: 100%; text-align: left; border-color: var(--line2); background: transparent; min-height: 34px; }
+.steps li.on button { border-color: var(--sim); color: var(--sim); background: var(--nav-current); }
+.steps p { margin: 6px 4px 6px 12px; font-size: 13.5px; line-height: 1.5; }
+@media (max-width: 640px) { .hud { padding: 6px 9px; font-size: 11.5px; } .hud-bl b { font-size: 16px; } .hud-tl span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } }
+
+/* ---------- Live map ---------- */
+.trainlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.trainlist button { width: 100%; height: auto; padding: 8px 12px; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+.trainlist small { color: var(--quiet); font-size: 12px; grid-column: 1 / -1; }
+
+/* ---------- Learn and guided experiments ---------- */
+.learn { display: flex; flex-direction: column; gap: 14px; }
+.learn-intro p { margin: 0 0 14px; max-width: 75ch; font-size: 15px; line-height: 1.6; }
+.chain { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 16px; }
+.chain span { position: relative; padding: 6px 11px; border-radius: 6px; background: var(--panel2); font-size: 13px; }
+.chain span:not(:last-child)::after { content: '›'; position: absolute; right: -14px; top: 4px; color: var(--sim); font-weight: 700; }
+.how { list-style: none; counter-reset: how; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 20px; }
+.how li { counter-increment: how; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; line-height: 1.5; }
+.how li strong::before { content: counter(how) '. '; color: var(--sim); }
+.learn-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.learn-head h2 { margin: 0; font-size: 17px; }
+.lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.lesson { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.lesson header { display: flex; gap: 12px; align-items: flex-start; } .lesson header > div { flex: 1; }
+.lesson h3 { margin: 0; font-size: 16px; }
+.lesson-n { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--nav-current); color: var(--sim); font-weight: 600; }
+.lesson ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; flex: 1; }
+.lesson li + li { margin-top: 4px; }
+.quiz { margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line2); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.quiz legend { float: left; width: 100%; margin-bottom: 6px; padding: 0; font-size: 13.5px; font-weight: 600; }
+.quiz button { text-align: left; min-height: 34px; height: auto; padding: 6px 12px; }
+.quiz button.right { border-color: var(--live); color: var(--live); } .quiz button.wrong { border-color: var(--high); color: var(--high); }
+.quiz p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; }
+.glossary { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px 24px; font-size: 13.5px; line-height: 1.5; }
+.glossary dt { font-weight: 600; } .glossary dd { margin: 0; color: var(--quiet); }
+.exp-run { display: flex; flex-direction: column; gap: 12px; }
+.exp-head { display: flex; flex-direction: column; gap: 2px; } .exp-head strong { font-size: 16px; } .exp-head span { color: var(--quiet); }
+.exp-steps { list-style: none; counter-reset: st; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.exp-steps li { counter-increment: st; display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: 8px; background: var(--panel2); font-size: 13.5px; color: var(--quiet); }
+.exp-steps li::before { content: counter(st); font-family: 'JetBrains Mono', monospace; width: 14px; }
+.exp-steps li.now { color: var(--ink); outline: 1px solid var(--sim); }
+.exp-steps li.done { color: var(--ink); } .exp-steps li.done::before { content: '✓'; color: var(--live); font-weight: 700; }
+.exp-end p { margin: 4px 0 0; font-size: 14px; line-height: 1.55; max-width: 80ch; }
+.expbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border: 1px solid var(--sim); border-radius: 8px; background: var(--nav-current); font-size: 13.5px; }
+.expbar span { flex: 1 1 240px; }

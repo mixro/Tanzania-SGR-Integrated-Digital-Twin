@@ -35,8 +35,8 @@ export const useTheme = create<ThemeState>((set, get) => ({
 apply(useTheme.getState().theme);
 
 /**
- * Colours that cannot come from CSS variables: MapLibre paint properties,
- * canvas-drawn icons and the Three.js scene.
+ * Colours that cannot come from CSS variables: MapLibre paint properties
+ * and canvas-drawn icons.
  */
 export const MAP_COLORS = {
   dark: {
@@ -52,6 +52,10 @@ export const MAP_COLORS = {
     trainLabel: '#F2F7F8',
     halo: '#0E1417',
     arrowStroke: '#0E1417',
+    occupied: '#e0564a',
+    reserved: '#2fa36b',
+    dead: '#d9468f',
+    tps: '#f2b84b',
   },
   light: {
     basemap: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
@@ -66,10 +70,9 @@ export const MAP_COLORS = {
     trainLabel: '#14202a',
     halo: '#ffffff',
     arrowStroke: '#ffffff',
+    occupied: '#d8473b',
+    reserved: '#2a9a62',
+    dead: '#c73a80',
+    tps: '#b87a00',
   },
-} as const;
-
-export const SCENE_COLORS = {
-  dark: { bg: '#0b1013', sky: '#dfe9ef', ground: '#2a2a26' },
-  light: { bg: '#dfe7ec', sky: '#ffffff', ground: '#8a8a80' },
 } as const;
